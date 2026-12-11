@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ปริ้นป้ายโปรโมชั่น · เครื่อง ALC</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <style>
+    :root {
+      --red: #D9232E;
+      --red-dark: #B71C1C;
+      --bg: #F3F4F6;
+      --card: #FFFFFF;
+      --text: #1F2937;
+      --muted: #6B7280;
+      --border: #E5E7EB;
+    }
+    * { box-sizing: border-box; font-family: 'Noto Sans Thai', sans-serif; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 92px; }
+
+    .header {
+      background: linear-gradient(135deg, var(--red), var(--red-dark));
+      color: #fff; padding: 18px 16px 20px;
+    }
+    .header h1 { margin: 0; font-size: 20px; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+    .header p { margin: 4px 0 10px; font-size: 13px; opacity: 0.92; }
+    .printer-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(255,255,255,0.2); padding: 5px 12px;
+      border-radius: 999px; font-size: 12px; font-weight: 600;
+    }
+
+    .container { padding: 12px; max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+    .card { background: var(--card); border-radius: 16px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+    .card-title { font-size: 15px; font-weight: 700; margin: 0 0 12px; color: #374151; }
+
+    .dropzone {
+      border: 2px dashed #FCA5A5; background: #FFF5F5; border-radius: 14px;
+      padding: 26px 14px; text-align: center; cursor: pointer; display: block;
+    }
+    .dropzone .icon { font-size: 32px; margin-bottom: 6px; }
+    .dropzone .main { color: var(--red); font-weight: 700; font-size: 16px; }
+    .dropzone .sub { color: var(--muted); font-size: 12px; margin-top: 4px; }
+    #fileInput { display: none; }
+
+    .file-list { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; }
+    .file-item {
+      display: flex; align-items: center; justify-content: space-between;
+      background: #F9FAFB; border: 1px solid var(--border); border-radius: 10px;
+      padding: 8px 10px; font-size: 13px;
+    }
+    .file-item .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 78%; }
+    .btn-del {
+      border: none; background: #FEE2E2; color: #DC2626; border-radius: 8px;
+      padding: 4px 9px; font-size: 12px; font-weight: 700; cursor: pointer;
+    }
+
+    .size-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+    .opt-btn {
+      border: 1.5px solid var(--border); background: #F9FAFB; border-radius: 12px;
+      padding: 10px 4px; text-align: center; cursor: pointer; transition: 0.15s;
+    }
+    .opt-btn .big { font-weight: 800; font-size: 15px; color: #111827; }
+    .opt-btn .small { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .opt-btn.active { background: #fff; border-color: #111827; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+
+    .fit-label { font-size: 13px; color: var(--muted); margin: 14px 0 8px; font-weight: 600; }
+    .fit-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .hint { font-size: 11.5px; color: var(--muted); margin: 10px 0 0; }
+
+    .preview-list { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+    .preview-page {
+      width: 100%; background: #fff; border: 1px solid var(--border);
+      border-radius: 8px; overflow: hidden; box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+    }
+    .preview-page canvas { width: 100%; height: auto; display: block; }
+    .preview-empty { text-align: center; color: var(--muted); font-size: 13px; padding: 18px 0; }
+
+    .bottom-bar {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      background: #fff; border-top: 1px solid var(--border);
+      padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+      display: flex; align-items: center; justify-content: space-between; z-index: 50;
+    }
+    .summary .count { font-size: 17px; font-weight: 800; }
+    .summary .meta { font-size: 12px; color: var(--muted); }
+    .btn-print {
+      border: none; border-radius: 14px; padding: 13px 24px;
+      background: var(--red); color: #fff; font-size: 16px; font-weight: 800;
+      cursor: pointer; display: flex; align-items: center; gap: 8px;
+    }
+    .btn-print:disabled { background: #F5A3A8; cursor: not-allowed; }
+
+    .toast {
+      position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+      background: #111827; color: #fff; padding: 10px 18px; border-radius: 999px;
+      font-size: 13px; font-weight: 600; z-index: 99; display: none; box-shadow: 0 4px 14px rgba(0,0,0,0.2);
+    }
+  </style>
+</head>
+<body>
+
+  <div class="header">
+    <h1>🏷️ ปริ้นป้ายโปรโมชั่น</h1>
+    <p>แนบรูปป้าย → ดูตัวอย่าง → สั่งปริ้น</p>
+    <div class="printer-pill">🖨️ ออกที่เครื่อง ALC (สี)</div>
+  </div>
+
+  <div class="container">
+    <!-- 1. แนบไฟล์ -->
+    <div class="card">
+      <div class="card-title">1. แนบไฟล์ป้าย</div>
+      <label for="fileInput" class="dropzone">
+        <div class="icon">📎</div>
+        <div class="main">แตะเพื่อเลือกรูปป้าย</div>
+        <div class="sub">JPG · PNG · PDF · เลือกได้หลายไฟล์</div>
+      </label>
+      <input id="fileInput" type="file" accept="image/*,application/pdf" multiple />
+      <div id="fileList" class="file-list"></div>
+    </div>
+
+    <!-- 2. ขนาดกระดาษ -->
+    <div class="card">
+      <div class="card-title">2. ขนาดกระดาษ</div>
+      <div class="size-grid" id="sizeGroup">
+        <div class="opt-btn" data-val="A6">
+          <div class="big">A6</div>
+          <div class="small">4 ป้ายต่อ A4</div>
+        </div>
+        <div class="opt-btn" data-val="A5">
+          <div class="big">A5</div>
+          <div class="small">2 ป้ายต่อ A4</div>
+        </div>
+        <div class="opt-btn active" data-val="A4">
+          <div class="big">A4</div>
+          <div class="small">มาตรฐาน</div>
+        </div>
+        <div class="opt-btn" data-val="A3">
+          <div class="big">A3</div>
+          <div class="small">ใหญ่</div>
+        </div>
+      </div>
+
+      <div class="fit-label">การจัดวาง</div>
+      <div class="fit-grid" id="fitGroup">
+        <div class="opt-btn active" data-val="fit">
+          <div class="big">พอดีแผ่น</div>
+          <div class="small">เห็นครบ มีขอบขาว</div>
+        </div>
+        <div class="opt-btn" data-val="cover">
+          <div class="big">เต็มแผ่น</div>
+          <div class="small">ไม่มีขอบ ตัดขอบนิดหน่อย</div>
+        </div>
+      </div>
+      <p class="hint">แนวกระดาษ (ตั้ง/นอน) เลือกให้อัตโนมัติตามรูป</p>
+    </div>
+
+    <!-- 3. ตัวอย่างก่อนปริ้น -->
+    <div class="card">
+      <div class="card-title">3. ตัวอย่างก่อนปริ้น</div>
+      <div id="previewArea" class="preview-list">
+        <div class="preview-empty">ยังไม่ได้เลือกไฟล์ป้าย</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <div class="summary">
+      <div class="count" id="pageCountText">0 แผ่น</div>
+      <div class="meta" id="metaText">A4 · พอดีแผ่น · เครื่อง ALC</div>
+    </div>
+    <button id="btnPrint" class="btn-print" disabled>🖨️ สั่งปริ้น</button>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // ===== ตั้งค่าให้ตรงกับ Apps Script และ PowerShell =====
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyLfcPrr-E0iNwf3b4LwM3Qnbx5LHGZdbQm0i0wf1RxyV0ShyN6et3HYdCpcCQnh19AbQ/exec";
+    const SECRET_TOKEN    = "ALC156_PRINT_2026";
+    const PRINTER_NAME    = "ApeosPort-V C3376 ( ALCM )";
+
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc =
+        "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+    }
+
+    const { PDFDocument, pushGraphicsState, popGraphicsState, rectangle, clip, endPath } = PDFLib;
+
+    let selectedFiles = [];
+    let paperSize = "A4";   // A6, A5, A4, A3
+    let fitMode = "fit";    // fit, cover
+    let generatedPdfBytes = null;
+    let totalSheets = 0;
+
+    const fileInput = document.getElementById("fileInput");
+    const fileListEl = document.getElementById("fileList");
+    const previewArea = document.getElementById("previewArea");
+    const pageCountText = document.getElementById("pageCountText");
+    const metaText = document.getElementById("metaText");
+    const btnPrint = document.getElementById("btnPrint");
+    const toastEl = document.getElementById("toast");
+
+    function showToast(msg, ms = 3000) {
+      toastEl.textContent = msg;
+      toastEl.style.display = "block";
+      clearTimeout(toastEl._t);
+      toastEl._t = setTimeout(() => { toastEl.style.display = "none"; }, ms);
+    }
+
+    // แปลงรูปทุกชนิดผ่าน Canvas เพื่อแก้หมุนภาพ iPhone และคุมขนาดไฟล์ให้ไวผ่าน 5G
+    function imageFileToJpegBytes(file) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          const maxDim = 2480;
+          let w = img.naturalWidth, h = img.naturalHeight;
+          if (w > maxDim || h > maxDim) {
+            const ratio = Math.min(maxDim / w, maxDim / h);
+            w = Math.round(w * ratio);
+            h = Math.round(h * ratio);
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          canvas.toBlob(async (blob) => {
+            const buf = await blob.arrayBuffer();
+            resolve({ type: "jpg", bytes: new Uint8Array(buf), width: w, height: h });
+          }, "image/jpeg", 0.9);
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("อ่านรูปไม่สำเร็จ")); };
+        img.src = url;
+      });
+    }
+
+    async function extractItemsFromFiles(files) {
+      const items = [];
+      for (const file of files) {
+        if (file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf")) {
+          const buf = await file.arrayBuffer();
+          const srcDoc = await PDFDocument.load(buf);
+          const count = srcDoc.getPageCount();
+          for (let i = 0; i < count; i++) {
+            const p = srcDoc.getPage(i);
+            const { width, height } = p.getSize();
+            items.push({ type: "pdf", srcBytes: new Uint8Array(buf), pageIndex: i, width, height });
+          }
+        } else {
+          items.push(await imageFileToJpegBytes(file));
+        }
+      }
+      return items;
+    }
+
+    function drawItemInBox(page, embedded, itemW, itemH, boxX, boxY, boxW, boxH, mode, isPdfPage) {
+      const pad = mode === "fit" ? 10 : 0;
+      const targetW = boxW - pad * 2;
+      const targetH = boxH - pad * 2;
+      const scale = mode === "fit"
+        ? Math.min(targetW / itemW, targetH / itemH)
+        : Math.max(boxW / itemW, boxH / itemH);
+
+      const drawW = itemW * scale;
+      const drawH = itemH * scale;
+      const drawX = boxX + (boxW - drawW) / 2;
+      const drawY = boxY + (boxH - drawH) / 2;
+
+      page.pushOperators(pushGraphicsState(), rectangle(boxX, boxY, boxW, boxH), clip(), endPath());
+      if (isPdfPage) {
+        page.drawPage(embedded, { x: drawX, y: drawY, width: drawW, height: drawH });
+      } else {
+        page.drawImage(embedded, { x: drawX, y: drawY, width: drawW, height: drawH });
+      }
+      page.pushOperators(popGraphicsState());
+    }
+
+    async function buildFinalPdf() {
+      if (selectedFiles.length === 0) {
+        generatedPdfBytes = null;
+        totalSheets = 0;
+        renderUiState();
+        previewArea.innerHTML = `<div class="preview-empty">ยังไม่ได้เลือกไฟล์ป้าย</div>`;
+        return;
+      }
+
+      previewArea.innerHTML = `<div class="preview-empty">กำลังสร้างตัวอย่างป้าย...</div>`;
+      const items = await extractItemsFromFiles(selectedFiles);
+      const outDoc = await PDFDocument.create();
+
+      // ขนาดมาตรฐาน (points: 1mm = 2.8346pt)
+      const A4_W = 595.28, A4_H = 841.89;
+      const A3_W = 841.89, A3_H = 1190.55;
+
+      const embedCache = new Map();
+      async function getEmbedded(item) {
+        if (item.type === "jpg") {
+          return { obj: await outDoc.embedJpg(item.bytes), isPdf: false };
+        }
+        const key = item.srcBytes;
+        let srcDoc = embedCache.get(key);
+        if (!srcDoc) {
+          srcDoc = await PDFDocument.load(item.srcBytes);
+          embedCache.set(key, srcDoc);
+        }
+        const [embeddedPage] = await outDoc.embedPages([srcDoc.getPage(item.pageIndex)]);
+        return { obj: embeddedPage, isPdf: true };
+      }
+
+      if (paperSize === "A4" || paperSize === "A3") {
+        const baseW = paperSize === "A3" ? A3_W : A4_W;
+        const baseH = paperSize === "A3" ? A3_H : A4_H;
+
+        for (const item of items) {
+          const landscape = item.width > item.height;
+          const pw = landscape ? baseH : baseW;
+          const ph = landscape ? baseW : baseH;
+          const page = outDoc.addPage([pw, ph]);
+          const { obj, isPdf } = await getEmbedded(item);
+          drawItemInBox(page, obj, item.width, item.height, 0, 0, pw, ph, fitMode, isPdf);
+        }
+      } else if (paperSize === "A5") {
+        // 2 ป้ายต่อ A4
+        for (let i = 0; i < items.length; i += 2) {
+          const first = items[i];
+          const itemLandscape = first.width > first.height;
+          // ถ้ารูปแนวนอน -> กระดาษ A4 แนวตั้ง แบ่งบน-ล่าง | ถ้ารูปแนวตั้ง -> กระดาษ A4 แนวนอน แบ่งซ้าย-ขวา
+          const pw = itemLandscape ? A4_W : A4_H;
+          const ph = itemLandscape ? A4_H : A4_W;
+          const page = outDoc.addPage([pw, ph]);
+
+          const cells = itemLandscape
+            ? [{ x: 0, y: ph / 2, w: pw, h: ph / 2 }, { x: 0, y: 0, w: pw, h: ph / 2 }]
+            : [{ x: 0, y: 0, w: pw / 2, h: ph }, { x: pw / 2, y: 0, w: pw / 2, h: ph }];
+
+          for (let j = 0; j < 2 && i + j < items.length; j++) {
+            const it = items[i + j];
+            const { obj, isPdf } = await getEmbedded(it);
+            const c = cells[j];
+            drawItemInBox(page, obj, it.width, it.height, c.x, c.y, c.w, c.h, fitMode, isPdf);
+          }
+        }
+      } else if (paperSize === "A6") {
+        // 4 ป้ายต่อ A4 (2x2)
+        for (let i = 0; i < items.length; i += 4) {
+          const first = items[i];
+          const landscape = first.width > first.height;
+          const pw = landscape ? A4_H : A4_W;
+          const ph = landscape ? A4_W : A4_H;
+          const cw = pw / 2, ch = ph / 2;
+          const page = outDoc.addPage([pw, ph]);
+
+          const cells = [
+            { x: 0,  y: ch, w: cw, h: ch },
+            { x: cw, y: ch, w: cw, h: ch },
+            { x: 0,  y: 0,  w: cw, h: ch },
+            { x: cw, y: 0,  w: cw, h: ch }
+          ];
+
+          for (let j = 0; j < 4 && i + j < items.length; j++) {
+            const it = items[i + j];
+            const { obj, isPdf } = await getEmbedded(it);
+            const c = cells[j];
+            drawItemInBox(page, obj, it.width, it.height, c.x, c.y, c.w, c.h, fitMode, isPdf);
+          }
+        }
+      }
+
+      generatedPdfBytes = await outDoc.save();
+      totalSheets = outDoc.getPageCount();
+      renderUiState();
+      await renderPreview(generatedPdfBytes);
+    }
+
+    async function renderPreview(pdfBytes) {
+      if (!window.pdfjsLib) {
+        previewArea.innerHTML = `<div class="preview-empty">พร้อมพิมพ์ ${totalSheets} แผ่น</div>`;
+        return;
+      }
+      const pdf = await pdfjsLib.getDocument({ data: pdfBytes.slice() }).promise;
+      previewArea.innerHTML = "";
+      for (let p = 1; p <= pdf.numPages; p++) {
+        const page = await pdf.getPage(p);
+        const viewport = page.getViewport({ scale: 1.2 });
+        const wrap = document.createElement("div");
+        wrap.className = "preview-page";
+        const canvas = document.createElement("canvas");
+        canvas.width = viewport.width;
+        canvas.height = viewport.height;
+        wrap.appendChild(canvas);
+        previewArea.appendChild(wrap);
+        await page.render({ canvasContext: canvas.getContext("2d"), viewport }).promise;
+      }
+    }
+
+    function renderFileList() {
+      fileListEl.innerHTML = "";
+      selectedFiles.forEach((f, idx) => {
+        const row = document.createElement("div");
+        row.className = "file-item";
+        row.innerHTML = `<span class="name">${idx + 1}. ${f.name}</span><button class="btn-del" data-idx="${idx}">ลบ</button>`;
+        fileListEl.appendChild(row);
+      });
+    }
+
+    function renderUiState() {
+      const fitText = fitMode === "fit" ? "พอดีแผ่น" : "เต็มแผ่น";
+      const sheetLabel = paperSize === "A3" ? "A3" : (paperSize === "A4" ? "A4" : `${paperSize} (รวมบน A4)`);
+      pageCountText.textContent = `${totalSheets} แผ่น`;
+      metaText.textContent = `${sheetLabel} · ${fitText} · เครื่อง ALC`;
+      btnPrint.disabled = !generatedPdfBytes || totalSheets === 0;
+    }
+
+    fileInput.addEventListener("change", async (e) => {
+      if (e.target.files.length > 0) {
+        selectedFiles.push(...Array.from(e.target.files));
+        fileInput.value = "";
+        renderFileList();
+        await buildFinalPdf();
+      }
+    });
+
+    fileListEl.addEventListener("click", async (e) => {
+      if (e.target.classList.contains("btn-del")) {
+        const idx = Number(e.target.dataset.idx);
+        selectedFiles.splice(idx, 1);
+        renderFileList();
+        await buildFinalPdf();
+      }
+    });
+
+    document.getElementById("sizeGroup").addEventListener("click", async (e) => {
+      const btn = e.target.closest(".opt-btn");
+      if (!btn) return;
+      document.querySelectorAll("#sizeGroup .opt-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      paperSize = btn.dataset.val;
+      await buildFinalPdf();
+    });
+
+    document.getElementById("fitGroup").addEventListener("click", async (e) => {
+      const btn = e.target.closest(".opt-btn");
+      if (!btn) return;
+      document.querySelectorAll("#fitGroup .opt-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      fitMode = btn.dataset.val;
+      await buildFinalPdf();
+    });
+
+    function uint8ToBase64(bytes) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(",")[1]);
+        reader.readAsDataURL(new Blob([bytes], { type: "application/pdf" }));
+      });
+    }
+
+    btnPrint.addEventListener("click", async () => {
+      if (!generatedPdfBytes) return;
+      btnPrint.disabled = true;
+      btnPrint.textContent = "⏳ กำลังส่งคิว...";
+
+      try {
+        const pdfBase64 = await uint8ToBase64(generatedPdfBytes);
+        const res = await fetch(APPS_SCRIPT_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({
+            token: SECRET_TOKEN,
+            printerName: PRINTER_NAME,
+            paperSize: paperSize === "A3" ? "A3" : "A4",
+            fitMode: fitMode,
+            pages: totalSheets,
+            pdfBase64: pdfBase64
+          })
+        });
+        const data = await res.json();
+        if (data.ok) {
+          showToast(`✅ ส่งเข้าคิวเครื่อง ALC แล้ว (${data.jobId})`, 4000);
+          selectedFiles = [];
+          renderFileList();
+          await buildFinalPdf();
+        } else {
+          showToast("❌ ส่งไม่สำเร็จ: " + (data.error || "Unknown error"), 4500);
+        }
+      } catch (err) {
+        showToast("❌ เชื่อมต่อเซิร์ฟเวอร์ไม่ได้: " + err.message, 4500);
+      } finally {
+        btnPrint.textContent = "🖨️ สั่งปริ้น";
+        renderUiState();
+      }
+    });
+  </script>
+</body>
+</html>
