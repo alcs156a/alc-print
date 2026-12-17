@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>ปริ้นป้ายโปรโมชั่น · เครื่อง ALC</title>
+  <title>ปริ้นป้ายโปรโมชั่น · เลือกเครื่องปริ้นได้</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700;800&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
@@ -36,6 +36,15 @@
     .container { padding: 12px; max-width: 600px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
     .card { background: var(--card); border-radius: 16px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
     .card-title { font-size: 15px; font-weight: 700; margin: 0 0 12px; color: #374151; }
+
+    .printer-select {
+      width: 100%; padding: 12px 14px; border-radius: 12px;
+      border: 1.5px solid var(--border); background: #F9FAFB;
+      font-size: 14px; font-weight: 700; color: var(--text);
+      outline: none; appearance: auto;
+    }
+    .printer-select:focus { border-color: var(--red); background: #fff; }
+    .printer-note { font-size: 11.5px; color: var(--muted); margin: 8px 0 0; }
 
     .dropzone {
       border: 2px dashed #FCA5A5; background: #FFF5F5; border-radius: 14px;
@@ -86,11 +95,11 @@
       display: flex; align-items: center; justify-content: space-between; z-index: 50;
     }
     .summary .count { font-size: 17px; font-weight: 800; }
-    .summary .meta { font-size: 12px; color: var(--muted); }
+    .summary .meta { font-size: 12px; color: var(--muted); max-width: 210px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .btn-print {
       border: none; border-radius: 14px; padding: 13px 24px;
       background: var(--red); color: #fff; font-size: 16px; font-weight: 800;
-      cursor: pointer; display: flex; align-items: center; gap: 8px;
+      cursor: pointer; display: flex; align-items: center; gap: 8px; flex-shrink: 0;
     }
     .btn-print:disabled { background: #F5A3A8; cursor: not-allowed; }
 
@@ -105,11 +114,24 @@
 
   <div class="header">
     <h1>🏷️ ปริ้นป้ายโปรโมชั่น</h1>
-    <p>แนบรูปป้าย → ดูตัวอย่าง → สั่งปริ้น</p>
-    <div class="printer-pill">🖨️ ออกที่เครื่อง ALC (สี)</div>
+    <p>เลือกเครื่อง → แนบรูปป้าย → ดูตัวอย่าง → สั่งปริ้น</p>
+    <div class="printer-pill" id="headerPrinterBadge">🖨️ ออกที่เครื่อง ALC (สี)</div>
   </div>
 
   <div class="container">
+    <!-- 0. เลือกเครื่องปริ้น -->
+    <div class="card">
+      <div class="card-title">🖨️ เลือกเครื่องปริ้น</div>
+      <select id="printerSelect" class="printer-select">
+       <select id="printerSelect" class="printer-select">
+        <option value="ApeosPort-V C3376 ( ALCM )" data-short=" ApeosPort-V C3376 (ALCM)">ApeosPort-V C3376 (ALCM)</option>
+        <option value="ApeosPort-V C3376 ( O2O )" data-short=" ApeosPort-V C3376 (O2O)">ApeosPort-V C3376 (O2O)</option>
+        <option value="ApeosPort-V C5576" data-short=" ApeosPort-V C5576 (SSR)">ApeosPort-V C5576 (SSR)</option>
+      </select> 
+      </select>
+      <p class="printer-note">ระบบจะจำเครื่องที่เลือกไว้ล่าสุดให้อัตโนมัติ</p>
+    </div>
+
     <!-- 1. แนบไฟล์ -->
     <div class="card">
       <div class="card-title">1. แนบไฟล์ป้าย</div>
@@ -170,7 +192,7 @@
   <div class="bottom-bar">
     <div class="summary">
       <div class="count" id="pageCountText">0 แผ่น</div>
-      <div class="meta" id="metaText">A4 · พอดีแผ่น · เครื่อง ALC</div>
+      <div class="meta" id="metaText">A4 · พอดีแผ่น · เครื่อง ALC (สี)</div>
     </div>
     <button id="btnPrint" class="btn-print" disabled>🖨️ สั่งปริ้น</button>
   </div>
@@ -178,10 +200,9 @@
   <div id="toast" class="toast"></div>
 
   <script>
-    // ===== ตั้งค่าให้ตรงกับ Apps Script และ PowerShell =====
+    // ===== วาง Web App URL ของคุณที่นี่ =====
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyLfcPrr-E0iNwf3b4LwM3Qnbx5LHGZdbQm0i0wf1RxyV0ShyN6et3HYdCpcCQnh19AbQ/exec";
     const SECRET_TOKEN    = "ALC156_PRINT_2026";
-    const PRINTER_NAME    = "ApeosPort-V C3376 ( ALCM )";
 
     if (window.pdfjsLib) {
       pdfjsLib.GlobalWorkerOptions.workerSrc =
@@ -191,11 +212,13 @@
     const { PDFDocument, pushGraphicsState, popGraphicsState, rectangle, clip, endPath } = PDFLib;
 
     let selectedFiles = [];
-    let paperSize = "A4";   // A6, A5, A4, A3
-    let fitMode = "fit";    // fit, cover
+    let paperSize = "A4";
+    let fitMode = "fit";
     let generatedPdfBytes = null;
     let totalSheets = 0;
 
+    const printerSelect = document.getElementById("printerSelect");
+    const headerPrinterBadge = document.getElementById("headerPrinterBadge");
     const fileInput = document.getElementById("fileInput");
     const fileListEl = document.getElementById("fileList");
     const previewArea = document.getElementById("previewArea");
@@ -204,6 +227,24 @@
     const btnPrint = document.getElementById("btnPrint");
     const toastEl = document.getElementById("toast");
 
+    // โหลดเครื่องปริ้นที่เลือกไว้ล่าสุด
+    try {
+      const savedPrinter = localStorage.getItem("alc_selected_printer");
+      if (savedPrinter && Array.from(printerSelect.options).some(o => o.value === savedPrinter)) {
+        printerSelect.value = savedPrinter;
+      }
+    } catch (_) {}
+
+    function getSelectedPrinterShort() {
+      const opt = printerSelect.options[printerSelect.selectedIndex];
+      return opt ? (opt.dataset.short || opt.value) : "เครื่อง ALC";
+    }
+
+    printerSelect.addEventListener("change", () => {
+      try { localStorage.setItem("alc_selected_printer", printerSelect.value); } catch (_) {}
+      renderUiState();
+    });
+
     function showToast(msg, ms = 3000) {
       toastEl.textContent = msg;
       toastEl.style.display = "block";
@@ -211,7 +252,6 @@
       toastEl._t = setTimeout(() => { toastEl.style.display = "none"; }, ms);
     }
 
-    // แปลงรูปทุกชนิดผ่าน Canvas เพื่อแก้หมุนภาพ iPhone และคุมขนาดไฟล์ให้ไวผ่าน 5G
     function imageFileToJpegBytes(file) {
       return new Promise((resolve, reject) => {
         const img = new Image();
@@ -295,7 +335,6 @@
       const items = await extractItemsFromFiles(selectedFiles);
       const outDoc = await PDFDocument.create();
 
-      // ขนาดมาตรฐาน (points: 1mm = 2.8346pt)
       const A4_W = 595.28, A4_H = 841.89;
       const A3_W = 841.89, A3_H = 1190.55;
 
@@ -327,11 +366,9 @@
           drawItemInBox(page, obj, item.width, item.height, 0, 0, pw, ph, fitMode, isPdf);
         }
       } else if (paperSize === "A5") {
-        // 2 ป้ายต่อ A4
         for (let i = 0; i < items.length; i += 2) {
           const first = items[i];
           const itemLandscape = first.width > first.height;
-          // ถ้ารูปแนวนอน -> กระดาษ A4 แนวตั้ง แบ่งบน-ล่าง | ถ้ารูปแนวตั้ง -> กระดาษ A4 แนวนอน แบ่งซ้าย-ขวา
           const pw = itemLandscape ? A4_W : A4_H;
           const ph = itemLandscape ? A4_H : A4_W;
           const page = outDoc.addPage([pw, ph]);
@@ -348,7 +385,6 @@
           }
         }
       } else if (paperSize === "A6") {
-        // 4 ป้ายต่อ A4 (2x2)
         for (let i = 0; i < items.length; i += 4) {
           const first = items[i];
           const landscape = first.width > first.height;
@@ -413,8 +449,10 @@
     function renderUiState() {
       const fitText = fitMode === "fit" ? "พอดีแผ่น" : "เต็มแผ่น";
       const sheetLabel = paperSize === "A3" ? "A3" : (paperSize === "A4" ? "A4" : `${paperSize} (รวมบน A4)`);
+      const pShort = getSelectedPrinterShort();
+      headerPrinterBadge.textContent = `🖨️ ออกที่${pShort}`;
       pageCountText.textContent = `${totalSheets} แผ่น`;
-      metaText.textContent = `${sheetLabel} · ${fitText} · เครื่อง ALC`;
+      metaText.textContent = `${sheetLabel} · ${fitText} · ${pShort}`;
       btnPrint.disabled = !generatedPdfBytes || totalSheets === 0;
     }
 
@@ -474,7 +512,7 @@
           headers: { "Content-Type": "text/plain;charset=utf-8" },
           body: JSON.stringify({
             token: SECRET_TOKEN,
-            printerName: PRINTER_NAME,
+            printerName: printerSelect.value,
             paperSize: paperSize === "A3" ? "A3" : "A4",
             fitMode: fitMode,
             pages: totalSheets,
@@ -483,7 +521,7 @@
         });
         const data = await res.json();
         if (data.ok) {
-          showToast(`✅ ส่งเข้าคิวเครื่อง ALC แล้ว (${data.jobId})`, 4000);
+          showToast(`✅ ส่งเข้าคิว${getSelectedPrinterShort()}แล้ว (${data.jobId})`, 4000);
           selectedFiles = [];
           renderFileList();
           await buildFinalPdf();
@@ -497,6 +535,8 @@
         renderUiState();
       }
     });
+
+    renderUiState();
   </script>
 </body>
 </html>
