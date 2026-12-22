@@ -65,7 +65,7 @@
     .summary .meta { font-size:12px; color:var(--muted); }
     .btn-print { border:none; border-radius:14px; padding:13px 24px; background:var(--blue); color:#fff; font-size:16px; font-weight:800; cursor:pointer; }
     .btn-print:disabled { background:#93C5FD; cursor:not-allowed; }
-    .toast { position:fixed; top:16px; left:50%; transform:translateX(-50%); background:#111827; color:#fff; padding:10px 18px; border-radius:999px; font-size:13px; font-weight:600; z-index:99; display:none; }
+    .toast { position:fixed; top:16px; left:50%; transform:translateX(-50%); background:#111827; color:#fff; padding:10px 18px; border-radius:999px; font-size:13px; font-weight:600; z-index:99; display:none; white-space:nowrap; }
   </style>
 </head>
 <body>
@@ -74,7 +74,7 @@
     <p>เลือกกรอบ → ค้นหาสินค้า → ปรับราคา → สั่งปริ้น</p>
     <div class="badges">
       <span class="pill" id="headerPrinter">🖨️ ApeosPort-V C3376 (ALCM)</span>
-      <button class="pill" id="btnSync">🔄 <span id="dbStatus">กำลังเตรียมฐานข้อมูล...</span></button>
+      <button class="pill" id="btnSync">🔄 <span id="dbStatus">พร้อมใช้งาน (กำลังซิงค์...)</span></button>
     </div>
   </div>
 
@@ -84,7 +84,6 @@
       <select id="printerSelect" class="printer-select">
         <option value="ApeosPort-V C3376 ( ALCM )" data-short="ApeosPort-V C3376 (ALCM)">ApeosPort-V C3376 (ALCM)</option>
         <option value="ApeosPort-V C3376 ( O2O )" data-short="ApeosPort-V C3376 (O2O)">ApeosPort-V C3376 (O2O)</option>
-        <!-- <<< เช็กชื่อใน Windows ตรงนี้ -->
         <option value="ApeosPort-V C5576" data-short="ApeosPort-V C5576 (SSR)">ApeosPort-V C5576 (SSR)</option>
       </select>
     </div>
@@ -115,7 +114,7 @@
       <div class="card-title">1. เพิ่มสินค้า (ค้นหาเร็ว 0.02 วิ)</div>
       <div class="search-row">
         <input id="searchInput" class="search-input" type="text" placeholder="พิมพ์รหัสสินค้า, บาร์โค้ด หรือชื่อ..." />
-        <button id="btnManualAdd" class="btn-add">เพิ่ม</button>
+        <button id="btnManualAdd" class="btn-add" type="button">เพิ่ม</button>
       </div>
       <div id="suggestList" class="suggest-list"></div>
     </div>
@@ -142,13 +141,12 @@
   </div>
 
   <div class="bottom-bar">
-    <div class="summary"><div class="count" id="bottomCount">0 แผ่น · 0 ป้าย</div><div class="meta" id="bottomMeta">A5 · ALCM</div></div>
-    <button id="btnPrint" class="btn-print" disabled>🖨️ สั่งปริ้น</button>
+    <div class="summary"><div class="count" id="bottomCount">0 แผ่น · 0 ป้าย</div><div class="meta" id="bottomMeta">A5 (2/A4) · ALCM</div></div>
+    <button id="btnPrint" class="btn-print" type="button" disabled>🖨️ สั่งปริ้น</button>
   </div>
   <div id="toast" class="toast"></div>
 
   <script>
-    // ===== แก้ตรงนี้ =====
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyLfcPrr-E0iNwf3b4LwM3Qnbx5LHGZdbQm0i0wf1RxyV0ShyN6et3HYdCpcCQnh19AbQ/exec";
     const SECRET_TOKEN    = "ALC156_PRINT_2026";
     const DB_NAME         = "ALC_PriceDB_v2";
@@ -183,26 +181,37 @@
       tryNext();
     }
 
-    // ===== IndexedDB + RAM Index (200,000+ รายการ เร็ว 0.02 วิ) =====
+    // ===== IndexedDB (มี try/catch กันค้างใน LINE) + RAM Index =====
     function openDB() {
-      return new Promise((res, rej) => {
-        const req = indexedDB.open(DB_NAME, 1);
-        req.onupgradeneeded = e => { if (!e.target.result.objectStoreNames.contains("chunks")) e.target.result.createObjectStore("chunks"); };
-        req.onsuccess = () => res(req.result);
-        req.onerror = () => rej(req.error);
+      return new Promise((res) => {
+        if (!window.indexedDB) return res(null);
+        const timer = setTimeout(() => res(null), 2500);
+        try {
+          const req = indexedDB.open(DB_NAME, 1);
+          req.onupgradeneeded = e => { if (!e.target.result.objectStoreNames.contains("chunks")) e.target.result.createObjectStore("chunks"); };
+          req.onsuccess = () => { clearTimeout(timer); res(req.result); };
+          req.onerror = () => { clearTimeout(timer); res(null); };
+          req.onblocked = () => { clearTimeout(timer); res(null); };
+        } catch (_) { clearTimeout(timer); res(null); }
       });
     }
     function idbGet(k) {
+      if (!db) return Promise.resolve(null);
       return new Promise(res => {
-        const r = db.transaction("chunks", "readonly").objectStore("chunks").get(k);
-        r.onsuccess = () => res(r.result || null); r.onerror = () => res(null);
+        try {
+          const r = db.transaction("chunks", "readonly").objectStore("chunks").get(k);
+          r.onsuccess = () => res(r.result || null); r.onerror = () => res(null);
+        } catch (_) { res(null); }
       });
     }
     function idbSet(k, v) {
-      return new Promise((res, rej) => {
-        const tx = db.transaction("chunks", "readwrite");
-        tx.objectStore("chunks").put(v, k);
-        tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error);
+      if (!db) return Promise.resolve();
+      return new Promise((res) => {
+        try {
+          const tx = db.transaction("chunks", "readwrite");
+          tx.objectStore("chunks").put(v, k);
+          tx.oncomplete = () => res(); tx.onerror = () => res();
+        } catch (_) { res(); }
       });
     }
     function rowToObj(r) { return { artNo: r[0], barcode: r[1], nameTH: r[2], nameEN: r[3], price: r[4], promoPrice: r[5], unit: r[6] }; }
@@ -251,7 +260,9 @@
         if (uData.ok && Array.isArray(uData.items)) { updates = uData.items; await idbSet("updates", updates); }
       } catch (_) {}
       buildMemIndex(chunkList, updates);
-      dbStatus.textContent = `${memRows.length.toLocaleString()} รายการ · ซิงค์แล้ว`;
+      dbStatus.textContent = memRows.length > 0
+        ? `${memRows.length.toLocaleString()} รายการ · ซิงค์แล้ว`
+        : `0 รายการ (เพิ่มใน PriceUpdates หรือพิมพ์เองได้)`;
     }
 
     async function searchLocalDB(q) {
@@ -351,6 +362,7 @@
         price: Number(item.price||0), promoPrice: item.promoPrice!==null && item.promoPrice!==undefined ? item.promoPrice : null, unit: item.unit||"", qty: 1
       });
       searchInput.value = ""; suggestList.innerHTML = ""; renderTags(); renderSheetsPreview();
+      showToast(`✅ เพิ่มรหัส ${item.artNo} แล้ว`, 2000);
     }
 
     function renderTags() {
@@ -420,7 +432,14 @@
     searchInput.addEventListener("input", () => {
       clearTimeout(st);
       st = setTimeout(async () => {
-        const res = await searchLocalDB(searchInput.value); suggestList.innerHTML = "";
+        const q = searchInput.value.trim();
+        suggestList.innerHTML = "";
+        if (!q) return;
+        const res = await searchLocalDB(q);
+        if (res.length === 0) {
+          suggestList.innerHTML = `<div style="font-size:12px;color:#6B7280;padding:6px 4px;">ไม่พบ "${q}" ในฐานข้อมูล (${memRows.length.toLocaleString()} รายการ) — กดปุ่ม <b>เพิ่ม</b> เพื่อสร้างป้ายเองได้ครับ</div>`;
+          return;
+        }
         res.forEach(it => {
           const r = document.createElement("div"); r.className = "suggest-item";
           r.innerHTML = `<div><div class="s-name">${it.artNo} · ${it.nameTH}</div><div class="s-sub">${it.nameEN||""} ${it.barcode?"· "+it.barcode:""}</div></div><div class="s-price">฿${Number(it.promoPrice||it.price||0).toFixed(2)}</div>`;
@@ -429,7 +448,8 @@
       }, 80);
     });
     document.getElementById("btnManualAdd").addEventListener("click", async () => {
-      const q = searchInput.value.trim(); if (!q) return;
+      const q = searchInput.value.trim();
+      if (!q) { showToast("⚠️ กรุณาพิมพ์รหัสสินค้าหรือชื่อก่อนกดเพิ่ม"); searchInput.focus(); return; }
       const res = await searchLocalDB(q);
       addTag(res.length ? res[0] : { artNo: q, barcode: "", nameTH: "สินค้าใหม่", nameEN: "", price: 0, promoPrice: null, unit: "" });
     });
@@ -477,11 +497,13 @@
     });
 
     (async function init() {
-      await document.fonts.ready;
+      try { const sp = localStorage.getItem("alc_selected_printer"); if (sp && Array.from(printerSelect.options).some(o => o.value === sp)) printerSelect.value = sp; } catch (_) {}
+      updateBottomBar(0, 0);
       loadFrameFile("normal", ["frame_normal.jpg", "frame_normal.png"], "thumb_normal");
       loadFrameFile("promo",  ["frame_promo.jpg",  "frame_promo.png"],  "thumb_promo");
-      try { const sp = localStorage.getItem("alc_selected_printer"); if (sp && Array.from(printerSelect.options).some(o => o.value === sp)) printerSelect.value = sp; } catch (_) {}
-      db = await openDB(); await loadBaseIfNeeded(false); updateBottomBar(0, 0);
+      db = await openDB();
+      await loadBaseIfNeeded(false);
+      try { await document.fonts.ready; if (selectedTags.length > 0) { renderTags(); renderSheetsPreview(); } } catch (_) {}
     })();
   </script>
 </body>
