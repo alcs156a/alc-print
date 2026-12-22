@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ปริ้นป้ายราคา · Real-time</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
+  <style>
+    :root { --blue:#1D4ED8; --blue-dark:#1E3A8A; --bg:#F3F4F6; --card:#FFF; --text:#1F2937; --muted:#6B7280; --border:#E5E7EB; }
+    * { box-sizing:border-box; font-family:'Noto Sans Thai',sans-serif; -webkit-tap-highlight-color:transparent; }
+    body { margin:0; background:var(--bg); color:var(--text); padding-bottom:94px; }
+    .header { background:linear-gradient(135deg,var(--blue),var(--blue-dark)); color:#fff; padding:16px 16px 18px; }
+    .header h1 { margin:0; font-size:20px; font-weight:800; }
+    .header p { margin:4px 0 10px; font-size:13px; opacity:0.92; }
+    .badges { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+    .pill { background:rgba(255,255,255,0.2); padding:5px 11px; border-radius:999px; font-size:12px; font-weight:600; border:none; color:#fff; cursor:pointer; }
+    .container { padding:12px; max-width:600px; margin:0 auto; display:flex; flex-direction:column; gap:12px; }
+    .card { background:var(--card); border-radius:16px; padding:15px; box-shadow:0 1px 3px rgba(0,0,0,0.06); }
+    .card-title { font-size:15px; font-weight:700; margin:0 0 10px; color:#374151; }
+    .printer-select { width:100%; padding:11px 12px; border-radius:12px; border:1.5px solid var(--border); background:#F9FAFB; font-size:14px; font-weight:700; }
+    .frame-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+    .frame-btn { border:2px solid var(--border); border-radius:12px; padding:6px; background:#F9FAFB; cursor:pointer; text-align:center; }
+    .frame-btn.active { border-color:#DC2626; background:#FEF2F2; box-shadow:0 2px 6px rgba(220,38,38,0.15); }
+    .frame-thumb { width:100%; aspect-ratio:1.414/1; border-radius:6px; overflow:hidden; background:#fff; border:1px solid var(--border); display:flex; align-items:center; justify-content:center; font-size:11px; color:var(--muted); }
+    .frame-thumb img { width:100%; height:100%; object-fit:cover; display:block; }
+    .frame-label { font-size:11.5px; font-weight:700; margin-top:5px; line-height:1.25; }
+    .custom-frame-btn { display:inline-block; margin-top:10px; font-size:12px; font-weight:700; color:var(--blue); background:#EFF6FF; padding:6px 12px; border-radius:8px; cursor:pointer; }
+    .search-row { display:flex; gap:8px; }
+    .search-input { flex:1; padding:12px 14px; border:1.5px solid var(--border); border-radius:12px; font-size:15px; outline:none; }
+    .search-input:focus { border-color:var(--blue); }
+    .btn-add { background:var(--blue); color:#fff; border:none; border-radius:12px; padding:0 18px; font-size:15px; font-weight:700; cursor:pointer; }
+    .suggest-list { margin-top:8px; display:flex; flex-direction:column; gap:6px; max-height:240px; overflow-y:auto; }
+    .suggest-item { padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:#F9FAFB; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .s-name { font-size:13px; font-weight:700; }
+    .s-sub { font-size:11.5px; color:var(--muted); }
+    .s-price { font-size:14px; font-weight:800; color:#DC2626; white-space:nowrap; }
+    .item-card { border:1px solid var(--border); border-radius:14px; padding:12px; background:#FAFAFA; margin-bottom:10px; }
+    .item-top { display:flex; gap:10px; align-items:flex-start; }
+    .thumb { width:122px; height:86px; border-radius:8px; border:1px solid var(--border); background:#fff; flex-shrink:0; overflow:hidden; }
+    .thumb img { width:100%; height:100%; object-fit:contain; display:block; }
+    .item-fields { flex:1; min-width:0; display:flex; flex-direction:column; gap:6px; }
+    .item-head { display:flex; justify-content:space-between; align-items:center; font-size:13px; font-weight:700; }
+    .btn-x { border:none; background:#FEE2E2; color:#DC2626; border-radius:6px; padding:2px 8px; font-weight:800; cursor:pointer; }
+    .f-input { width:100%; padding:7px 10px; border:1px solid var(--border); border-radius:8px; font-size:13px; background:#fff; }
+    .price-row { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-top:6px; }
+    .price-box { flex:1; min-width:85px; }
+    .price-box label { display:block; font-size:10.5px; color:var(--muted); }
+    .qty-box { display:flex; align-items:center; border:1px solid var(--border); border-radius:8px; background:#fff; overflow:hidden; margin-top:14px; }
+    .qty-btn { border:none; background:#F3F4F6; width:30px; height:32px; font-size:16px; font-weight:800; cursor:pointer; }
+    .qty-val { width:30px; text-align:center; font-size:14px; font-weight:700; }
+    .size-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; }
+    .opt-btn { border:1.5px solid var(--border); background:#F9FAFB; border-radius:12px; padding:10px 4px; text-align:center; cursor:pointer; }
+    .opt-btn .big { font-weight:800; font-size:15px; }
+    .opt-btn .small { font-size:11px; color:var(--muted); margin-top:2px; }
+    .opt-btn.active { background:#fff; border-color:#111827; box-shadow:0 2px 6px rgba(0,0,0,0.08); }
+    .preview-scroll { display:flex; gap:10px; overflow-x:auto; padding-bottom:6px; }
+    .sheet-card { min-width:240px; max-width:280px; border:1px solid var(--border); border-radius:10px; overflow:hidden; background:#fff; flex-shrink:0; position:relative; }
+    .sheet-card img { width:100%; display:block; }
+    .sheet-badge { position:absolute; top:8px; left:8px; background:rgba(17,24,39,0.78); color:#fff; font-size:11px; padding:3px 8px; border-radius:999px; }
+    .bottom-bar { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--border); padding:10px 16px calc(10px + env(safe-area-inset-bottom)); display:flex; justify-content:space-between; align-items:center; z-index:50; }
+    .summary .count { font-size:16px; font-weight:800; }
+    .summary .meta { font-size:12px; color:var(--muted); }
+    .btn-print { border:none; border-radius:14px; padding:13px 24px; background:var(--blue); color:#fff; font-size:16px; font-weight:800; cursor:pointer; }
+    .btn-print:disabled { background:#93C5FD; cursor:not-allowed; }
+    .toast { position:fixed; top:16px; left:50%; transform:translateX(-50%); background:#111827; color:#fff; padding:10px 18px; border-radius:999px; font-size:13px; font-weight:600; z-index:99; display:none; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>🏷️ ปริ้นป้ายราคา</h1>
+    <p>เลือกกรอบ → ค้นหาสินค้า → ปรับราคา → สั่งปริ้น</p>
+    <div class="badges">
+      <span class="pill" id="headerPrinter">🖨️ ApeosPort-V C3376 (ALCM)</span>
+      <button class="pill" id="btnSync">🔄 <span id="dbStatus">กำลังเตรียมฐานข้อมูล...</span></button>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="card">
+      <div class="card-title">🖨️ เลือกเครื่องปริ้น</div>
+      <select id="printerSelect" class="printer-select">
+        <option value="ApeosPort-V C3376 ( ALCM )" data-short="ApeosPort-V C3376 (ALCM)">ApeosPort-V C3376 (ALCM)</option>
+        <option value="ApeosPort-V C3376 ( O2O )" data-short="ApeosPort-V C3376 (O2O)">ApeosPort-V C3376 (O2O)</option>
+        <!-- <<< เช็กชื่อใน Windows ตรงนี้ -->
+        <option value="ApeosPort-V C5576" data-short="ApeosPort-V C5576 (SSR)">ApeosPort-V C5576 (SSR)</option>
+      </select>
+    </div>
+
+    <div class="card">
+      <div class="card-title">🎨 เลือกกรอบป้าย</div>
+      <div class="frame-grid" id="frameGrid">
+        <div class="frame-btn active" data-frame="normal">
+          <div class="frame-thumb" id="thumb_normal">กรอบมาตรฐาน</div>
+          <div class="frame-label">กรอบมาตรฐาน<br>makro</div>
+        </div>
+        <div class="frame-btn" data-frame="promo">
+          <div class="frame-thumb" id="thumb_promo">โปรแรง ถูกจริง</div>
+          <div class="frame-label">โปรแรง ถูกจริง<br>Gold Container</div>
+        </div>
+        <div class="frame-btn" data-frame="clean">
+          <div class="frame-thumb" style="background:linear-gradient(#fff 78%,#dc2626 78%);">ขาว-แดง</div>
+          <div class="frame-label">กรอบเรียบ<br>(ไม่มีโลโก้)</div>
+        </div>
+      </div>
+      <label class="custom-frame-btn">
+        🖼️ + เลือกรูปกรอบอื่นจากมือถือ
+        <input type="file" id="customFrameInput" accept="image/*" style="display:none;" />
+      </label>
+    </div>
+
+    <div class="card">
+      <div class="card-title">1. เพิ่มสินค้า (ค้นหาเร็ว 0.02 วิ)</div>
+      <div class="search-row">
+        <input id="searchInput" class="search-input" type="text" placeholder="พิมพ์รหัสสินค้า, บาร์โค้ด หรือชื่อ..." />
+        <button id="btnManualAdd" class="btn-add">เพิ่ม</button>
+      </div>
+      <div id="suggestList" class="suggest-list"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">2. ป้ายที่จะปริ้น (<span id="tagCount">0</span> รายการ)</div>
+      <div id="tagList"><div style="text-align:center;color:#9CA3AF;font-size:13px;padding:10px 0;">ยังไม่มีรายการสินค้า</div></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">3. ขนาดกระดาษ</div>
+      <div class="size-grid" id="sizeGroup">
+        <div class="opt-btn" data-val="A6"><div class="big">A6</div><div class="small">4 ป้าย/A4</div></div>
+        <div class="opt-btn active" data-val="A5"><div class="big">A5</div><div class="small">2 ป้าย/A4</div></div>
+        <div class="opt-btn" data-val="A4"><div class="big">A4</div><div class="small">1 ป้าย</div></div>
+        <div class="opt-btn" data-val="A3"><div class="big">A3</div><div class="small">ใหญ่</div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">4. ตัวอย่างก่อนปริ้น</div>
+      <div id="previewArea" class="preview-scroll"><div style="color:#9CA3AF;font-size:13px;">เพิ่มสินค้าเพื่อดูตัวอย่าง</div></div>
+    </div>
+  </div>
+
+  <div class="bottom-bar">
+    <div class="summary"><div class="count" id="bottomCount">0 แผ่น · 0 ป้าย</div><div class="meta" id="bottomMeta">A5 · ALCM</div></div>
+    <button id="btnPrint" class="btn-print" disabled>🖨️ สั่งปริ้น</button>
+  </div>
+  <div id="toast" class="toast"></div>
+
+  <script>
+    // ===== แก้ตรงนี้ =====
+    const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyLfcPrr-E0iNwf3b4LwM3Qnbx5LHGZdbQm0i0wf1RxyV0ShyN6et3HYdCpcCQnh19AbQ/exec
+";
+    const SECRET_TOKEN    = "ALC156_PRINT_2026";
+    const DB_NAME         = "ALC_PriceDB_v2";
+
+    let db = null, selectedTags = [], paperSize = "A5", sheetCanvases = [], activeFrame = "normal";
+    let memRows = [], artMap = new Map(), bcMap = new Map();
+    const frameImages = { normal: null, promo: null, custom: null };
+
+    const dbStatus = document.getElementById("dbStatus"), printerSelect = document.getElementById("printerSelect");
+    const searchInput = document.getElementById("searchInput"), suggestList = document.getElementById("suggestList");
+    const tagList = document.getElementById("tagList"), previewArea = document.getElementById("previewArea"), btnPrint = document.getElementById("btnPrint");
+
+    function showToast(msg, ms = 3000) {
+      const t = document.getElementById("toast"); t.textContent = msg; t.style.display = "block";
+      clearTimeout(t._id); t._id = setTimeout(() => t.style.display = "none", ms);
+    }
+
+    function loadFrameFile(key, candidates, thumbId) {
+      let idx = 0;
+      function tryNext() {
+        if (idx >= candidates.length) return;
+        const img = new Image();
+        img.onload = () => {
+          frameImages[key] = img;
+          const th = document.getElementById(thumbId);
+          if (th) th.innerHTML = `<img src="${img.src}" />`;
+          if (selectedTags.length > 0) { renderTags(); renderSheetsPreview(); }
+        };
+        img.onerror = () => { idx++; tryNext(); };
+        img.src = candidates[idx] + "?t=" + Date.now();
+      }
+      tryNext();
+    }
+
+    // ===== IndexedDB + RAM Index (200,000+ รายการ เร็ว 0.02 วิ) =====
+    function openDB() {
+      return new Promise((res, rej) => {
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = e => { if (!e.target.result.objectStoreNames.contains("chunks")) e.target.result.createObjectStore("chunks"); };
+        req.onsuccess = () => res(req.result);
+        req.onerror = () => rej(req.error);
+      });
+    }
+    function idbGet(k) {
+      return new Promise(res => {
+        const r = db.transaction("chunks", "readonly").objectStore("chunks").get(k);
+        r.onsuccess = () => res(r.result || null); r.onerror = () => res(null);
+      });
+    }
+    function idbSet(k, v) {
+      return new Promise((res, rej) => {
+        const tx = db.transaction("chunks", "readwrite");
+        tx.objectStore("chunks").put(v, k);
+        tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error);
+      });
+    }
+    function rowToObj(r) { return { artNo: r[0], barcode: r[1], nameTH: r[2], nameEN: r[3], price: r[4], promoPrice: r[5], unit: r[6] }; }
+
+    function buildMemIndex(allChunks, updates) {
+      memRows = []; artMap = new Map(); bcMap = new Map();
+      function upsert(r) {
+        const art = String(r[0] || "").trim(); if (!art) return;
+        const bc = String(r[1] || "").trim(), nth = String(r[2] || "").trim(), nen = String(r[3] || "").trim();
+        const rec = [art, bc, nth, nen, Number(r[4] || 0), r[5] !== null && r[5] !== "" ? Number(r[5]) : null, String(r[6] || "").trim(), (art + "|" + bc + "|" + nth + "|" + nen).toLowerCase()];
+        if (artMap.has(art)) { const i = artMap.get(art); memRows[i] = rec; if (bc) bcMap.set(bc, i); }
+        else { const i = memRows.length; memRows.push(rec); artMap.set(art, i); if (bc) bcMap.set(bc, i); }
+      }
+      for (const c of allChunks) for (let i = 0; i < c.length; i++) upsert(c[i]);
+      if (updates) for (let i = 0; i < updates.length; i++) upsert(updates[i]);
+    }
+
+    async function loadBaseIfNeeded(force = false) {
+      let meta = await idbGet("meta"), chunkList = [];
+      try {
+        const mRes = await fetch("manifest.json?t=" + Date.now());
+        if (mRes.ok) {
+          const mf = await mRes.json();
+          if (force || !meta || meta.version !== mf.version) {
+            dbStatus.textContent = "กำลังโหลดฐานหลัก...";
+            chunkList = [];
+            for (let i = 0; i < mf.chunks.length; i++) {
+              dbStatus.textContent = `โหลดชุด ${i+1}/${mf.chunks.length}...`;
+              const rows = await (await fetch(mf.chunks[i])).json();
+              chunkList.push(rows);
+              await idbSet("chunk_" + i, rows);
+            }
+            meta = { version: mf.version, count: mf.chunks.length };
+            await idbSet("meta", meta);
+          }
+        }
+      } catch (_) {}
+      if (chunkList.length === 0 && meta) {
+        dbStatus.textContent = "กำลังเปิดฐานข้อมูล...";
+        for (let i = 0; i < meta.count; i++) { const c = await idbGet("chunk_" + i); if (c) chunkList.push(c); }
+      }
+      let updates = (await idbGet("updates")) || [];
+      try {
+        dbStatus.textContent = "ซิงค์ราคาล่าสุด...";
+        const uData = await (await fetch(`${APPS_SCRIPT_URL}?action=updates&token=${SECRET_TOKEN}`)).json();
+        if (uData.ok && Array.isArray(uData.items)) { updates = uData.items; await idbSet("updates", updates); }
+      } catch (_) {}
+      buildMemIndex(chunkList, updates);
+      dbStatus.textContent = `${memRows.length.toLocaleString()} รายการ · ซิงค์แล้ว`;
+    }
+
+    async function searchLocalDB(q) {
+      q = q.trim(); if (!q || memRows.length === 0) return [];
+      const results = []; let exactIdx = -1;
+      if (artMap.has(q)) exactIdx = artMap.get(q);
+      else if (bcMap.has(q)) exactIdx = bcMap.get(q);
+      if (exactIdx >= 0) results.push(rowToObj(memRows[exactIdx]));
+      if (q.length >= 2) {
+        const ql = q.toLowerCase();
+        for (let i = 0; i < memRows.length; i++) {
+          if (i !== exactIdx && memRows[i][7].indexOf(ql) !== -1) {
+            results.push(rowToObj(memRows[i]));
+            if (results.length >= 12) break;
+          }
+        }
+      }
+      return results;
+    }
+
+    function drawWrapped(ctx, text, x, y, maxW, lineH, maxLines) {
+      const words = String(text || "").split(/\s+/); let line = "", lines = [];
+      for (const w of words) {
+        const test = line ? line + " " + w : w;
+        if (ctx.measureText(test).width > maxW && line) { lines.push(line); line = w; if (lines.length >= maxLines) break; }
+        else line = test;
+      }
+      if (line && lines.length < maxLines) lines.push(line);
+      if (lines.length === 1 && ctx.measureText(lines[0]).width > maxW) {
+        lines = []; let cur = "";
+        for (const ch of String(text || "")) {
+          if (ctx.measureText(cur + ch).width > maxW) { lines.push(cur); cur = ch; if (lines.length >= maxLines) break; }
+          else cur += ch;
+        }
+        if (cur && lines.length < maxLines) lines.push(cur);
+      }
+      lines.forEach((ln, idx) => ctx.fillText(ln, x, y + idx * lineH));
+      return y + lines.length * lineH;
+    }
+
+    function drawTagCanvas(item) {
+      const W = 1414, H = 1000, c = document.createElement("canvas"); c.width = W; c.height = H;
+      const ctx = c.getContext("2d"), frameImg = activeFrame !== "clean" ? frameImages[activeFrame] : null;
+      if (frameImg) ctx.drawImage(frameImg, 0, 0, W, H);
+      else {
+        ctx.fillStyle = "#FDFBF7"; ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = "#DC2626"; ctx.fillRect(0, 0, W, 55);
+        ctx.beginPath(); ctx.moveTo(0, H-150); ctx.quadraticCurveTo(W*0.5, H-220, W, H-110); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = "#B91C1C"; ctx.fillRect(0, H-48, W, 48);
+      }
+
+      const isPromo = (activeFrame === "promo"), startX = frameImg ? 200 : 75, maxTextW = isPromo ? 740 : 1120, maxPriceW = isPromo ? 750 : 1120;
+      ctx.fillStyle = "#4B5563"; ctx.font = "700 32px 'Noto Sans Thai',sans-serif"; ctx.fillText(`รหัสสินค้า ${item.artNo}`, startX, 128);
+      ctx.fillStyle = "#111827"; ctx.font = "800 54px 'Noto Sans Thai',sans-serif";
+      let nextY = drawWrapped(ctx, item.nameTH, startX, 192, maxTextW, 64, 2);
+      if (item.nameEN) { ctx.fillStyle = "#4B5563"; ctx.font = "600 32px 'Noto Sans Thai',sans-serif"; nextY = drawWrapped(ctx, item.nameEN, startX, nextY + 6, maxTextW, 40, 1); }
+
+      const sellPrice = item.promoPrice !== null && item.promoPrice > 0 ? item.promoPrice : item.price;
+      const normalPrice = item.price, hasDiscount = item.promoPrice !== null && item.promoPrice > 0 && normalPrice > item.promoPrice;
+      if (hasDiscount) {
+        ctx.fillStyle = "#374151"; ctx.font = "700 38px 'Noto Sans Thai',sans-serif";
+        const normTxt = `ราคาปกติ ${normalPrice.toFixed(2)} บาท`, normY = Math.max(nextY + 26, 360);
+        ctx.fillText(normTxt, startX, normY);
+        const tw = ctx.measureText(normTxt).width;
+        ctx.strokeStyle = "#DC2626"; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(startX-4, normY-12); ctx.lineTo(startX+tw+4, normY-12); ctx.stroke();
+      }
+
+      const parts = Number(sellPrice || 0).toFixed(2).split(".");
+      let pSize = 255;
+      while (pSize > 130) {
+        ctx.font = `800 ${pSize}px 'Noto Sans Thai',sans-serif`; const w1 = ctx.measureText(parts[0]).width;
+        ctx.font = `800 ${Math.round(pSize*0.45)}px 'Noto Sans Thai',sans-serif`; const w2 = ctx.measureText("."+parts[1]).width;
+        if (w1 + w2 + 40 <= maxPriceW) break; pSize -= 15;
+      }
+      const priceY = hasDiscount ? 660 : 635;
+      ctx.fillStyle = "#DC2626"; ctx.font = `800 ${pSize}px 'Noto Sans Thai',sans-serif`;
+      const intW = ctx.measureText(parts[0]).width; ctx.fillText(parts[0], startX, priceY);
+      ctx.font = `800 ${Math.round(pSize*0.45)}px 'Noto Sans Thai',sans-serif`; ctx.fillText("."+parts[1], startX+intW+8, priceY-Math.round(pSize*0.36));
+      if (item.unit) { ctx.fillStyle = "#374151"; ctx.font = "700 36px 'Noto Sans Thai',sans-serif"; ctx.fillText("/ "+item.unit, startX+intW+14, priceY); }
+      if (hasDiscount) { ctx.fillStyle = "#111827"; ctx.font = "800 40px 'Noto Sans Thai',sans-serif"; ctx.fillText(`ประหยัด ${(normalPrice-item.promoPrice).toFixed(2)} บาท`, startX, 795); }
+
+      const bcVal = (item.barcode || item.artNo || "").trim();
+      if (bcVal && window.JsBarcode) {
+        try {
+          const bcC = document.createElement("canvas");
+          JsBarcode(bcC, bcVal, { format: "CODE128", width: 2.5, height: 72, displayValue: true, fontSize: 22, margin: 6 });
+          const bcX = isPromo ? 555 : 580, bcY = 735, dw = Math.min(bcC.width, 350), dh = bcC.height * (dw / bcC.width);
+          ctx.fillStyle = "#FFFFFF"; ctx.fillRect(bcX-8, bcY-6, dw+16, dh+12); ctx.drawImage(bcC, bcX, bcY, dw, dh);
+        } catch (_) {}
+      }
+      return c;
+    }
+
+    function addTag(item) {
+      selectedTags.unshift({
+        id: Date.now()+Math.random(), artNo: item.artNo, barcode: item.barcode||"", nameTH: item.nameTH||"", nameEN: item.nameEN||"",
+        price: Number(item.price||0), promoPrice: item.promoPrice!==null && item.promoPrice!==undefined ? item.promoPrice : null, unit: item.unit||"", qty: 1
+      });
+      searchInput.value = ""; suggestList.innerHTML = ""; renderTags(); renderSheetsPreview();
+    }
+
+    function renderTags() {
+      document.getElementById("tagCount").textContent = selectedTags.length;
+      if (!selectedTags.length) { tagList.innerHTML = `<div style="text-align:center;color:#9CA3AF;font-size:13px;padding:10px 0;">ยังไม่มีรายการสินค้า</div>`; return; }
+      tagList.innerHTML = "";
+      selectedTags.forEach((it, idx) => {
+        const div = document.createElement("div"); div.className = "item-card";
+        div.innerHTML = `
+          <div class="item-top">
+            <div class="thumb"><img src="${drawTagCanvas(it).toDataURL("image/jpeg",0.78)}" /></div>
+            <div class="item-fields">
+              <div class="item-head"><span>รหัส ${it.artNo}</span><button class="btn-x" data-act="del" data-idx="${idx}">×</button></div>
+              <input class="f-input" data-field="nameTH" data-idx="${idx}" value="${it.nameTH.replace(/"/g,'&quot;')}" placeholder="ชื่อไทย" />
+              <input class="f-input" data-field="nameEN" data-idx="${idx}" value="${it.nameEN.replace(/"/g,'&quot;')}" placeholder="ชื่ออังกฤษ" />
+              <input class="f-input" data-field="barcode" data-idx="${idx}" value="${it.barcode}" placeholder="บาร์โค้ด" />
+            </div>
+          </div>
+          <div class="price-row">
+            <div class="price-box"><label>ราคาปกติ</label><input class="f-input" type="number" step="0.01" data-field="price" data-idx="${idx}" value="${it.price}" /></div>
+            <div class="price-box"><label>ราคาพิเศษ (ลด)</label><input class="f-input" type="number" step="0.01" data-field="promoPrice" data-idx="${idx}" value="${it.promoPrice!==null?it.promoPrice:''}" placeholder="ว่าง = ปกติ" /></div>
+            <div class="qty-box"><button class="qty-btn" data-act="minus" data-idx="${idx}">−</button><div class="qty-val">${it.qty}</div><button class="qty-btn" data-act="plus" data-idx="${idx}">+</button></div>
+          </div>`;
+        tagList.appendChild(div);
+      });
+    }
+
+    function renderSheetsPreview() {
+      const exp = []; selectedTags.forEach(it => { const c = drawTagCanvas(it); for (let q=0; q<it.qty; q++) exp.push(c); });
+      sheetCanvases = []; previewArea.innerHTML = "";
+      if (!exp.length) { previewArea.innerHTML = `<div style="color:#9CA3AF;font-size:13px;">เพิ่มสินค้าเพื่อดูตัวอย่าง</div>`; updateBottomBar(0, 0); return; }
+      const per = paperSize === "A6" ? 4 : (paperSize === "A5" ? 2 : 1);
+      for (let i = 0; i < exp.length; i += per) {
+        const sc = document.createElement("canvas"); sc.width = paperSize==="A5" ? 1414 : 2000; sc.height = paperSize==="A5" ? 2000 : 1414;
+        const ctx = sc.getContext("2d"); ctx.fillStyle = "#FFF"; ctx.fillRect(0, 0, sc.width, sc.height);
+        const cells = paperSize==="A6" ? [{x:0,y:0,w:1000,h:707},{x:1000,y:0,w:1000,h:707},{x:0,y:707,w:1000,h:707},{x:1000,y:707,w:1000,h:707}]
+          : (paperSize==="A5" ? [{x:0,y:0,w:1414,h:1000},{x:0,y:1000,w:1414,h:1000}] : [{x:0,y:0,w:2000,h:1414}]);
+        for (let j = 0; j < per && i + j < exp.length; j++) ctx.drawImage(exp[i+j], cells[j].x+12, cells[j].y+12, cells[j].w-24, cells[j].h-24);
+        sheetCanvases.push(sc);
+        const card = document.createElement("div"); card.className = "sheet-card";
+        card.innerHTML = `<span class="sheet-badge">${paperSize==="A3"?"A3":"A4"} แผ่นที่ ${sheetCanvases.length}</span><img src="${sc.toDataURL("image/jpeg",0.85)}" />`;
+        previewArea.appendChild(card);
+      }
+      updateBottomBar(sheetCanvases.length, exp.length);
+    }
+
+    function updateBottomBar(s, t) {
+      const opt = printerSelect.options[printerSelect.selectedIndex], pShort = opt ? opt.dataset.short : "ALCM";
+      document.getElementById("headerPrinter").textContent = "🖨️ " + pShort;
+      document.getElementById("bottomCount").textContent = `${s} แผ่น · ${t} ป้าย`;
+      document.getElementById("bottomMeta").textContent = `${paperSize==="A6"?"A6 (4/A4)":(paperSize==="A5"?"A5 (2/A4)":paperSize)} · ${pShort}`;
+      btnPrint.disabled = s === 0;
+    }
+
+    document.getElementById("frameGrid").addEventListener("click", (e) => {
+      const b = e.target.closest(".frame-btn"); if (!b) return;
+      document.querySelectorAll("#frameGrid .frame-btn").forEach(x => x.classList.remove("active")); b.classList.add("active");
+      activeFrame = b.dataset.frame; renderTags(); renderSheetsPreview();
+    });
+    document.getElementById("customFrameInput").addEventListener("change", (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      const img = new Image(); img.onload = () => { frameImages.custom = img; activeFrame = "custom"; document.querySelectorAll("#frameGrid .frame-btn").forEach(x => x.classList.remove("active")); showToast("✅ ใช้รูปกรอบจากมือถือแล้ว"); renderTags(); renderSheetsPreview(); };
+      img.src = URL.createObjectURL(f);
+    });
+
+    let st = null;
+    searchInput.addEventListener("input", () => {
+      clearTimeout(st);
+      st = setTimeout(async () => {
+        const res = await searchLocalDB(searchInput.value); suggestList.innerHTML = "";
+        res.forEach(it => {
+          const r = document.createElement("div"); r.className = "suggest-item";
+          r.innerHTML = `<div><div class="s-name">${it.artNo} · ${it.nameTH}</div><div class="s-sub">${it.nameEN||""} ${it.barcode?"· "+it.barcode:""}</div></div><div class="s-price">฿${Number(it.promoPrice||it.price||0).toFixed(2)}</div>`;
+          r.addEventListener("click", () => addTag(it)); suggestList.appendChild(r);
+        });
+      }, 80);
+    });
+    document.getElementById("btnManualAdd").addEventListener("click", async () => {
+      const q = searchInput.value.trim(); if (!q) return;
+      const res = await searchLocalDB(q);
+      addTag(res.length ? res[0] : { artNo: q, barcode: "", nameTH: "สินค้าใหม่", nameEN: "", price: 0, promoPrice: null, unit: "" });
+    });
+    tagList.addEventListener("input", (e) => {
+      const idx = e.target.dataset.idx, f = e.target.dataset.field; if (idx === undefined || !f) return;
+      const it = selectedTags[idx];
+      if (f === "price") it.price = parseFloat(e.target.value) || 0;
+      else if (f === "promoPrice") it.promoPrice = e.target.value === "" ? null : (parseFloat(e.target.value) || 0);
+      else it[f] = e.target.value;
+      const img = e.target.closest(".item-card").querySelector(".thumb img"); if (img) img.src = drawTagCanvas(it).toDataURL("image/jpeg", 0.78);
+      renderSheetsPreview();
+    });
+    tagList.addEventListener("click", (e) => {
+      const act = e.target.dataset.act, idx = Number(e.target.dataset.idx); if (!act) return;
+      if (act === "del") selectedTags.splice(idx, 1); else if (act === "plus") selectedTags[idx].qty++; else if (act === "minus" && selectedTags[idx].qty > 1) selectedTags[idx].qty--;
+      renderTags(); renderSheetsPreview();
+    });
+    document.getElementById("sizeGroup").addEventListener("click", (e) => {
+      const b = e.target.closest(".opt-btn"); if (!b) return;
+      document.querySelectorAll("#sizeGroup .opt-btn").forEach(x => x.classList.remove("active")); b.classList.add("active");
+      paperSize = b.dataset.val; renderSheetsPreview();
+    });
+    printerSelect.addEventListener("change", () => { try { localStorage.setItem("alc_selected_printer", printerSelect.value); } catch (_) {} renderSheetsPreview(); });
+    document.getElementById("btnSync").addEventListener("click", () => loadBaseIfNeeded(true));
+
+    btnPrint.addEventListener("click", async () => {
+      if (!sheetCanvases.length) return;
+      btnPrint.disabled = true; btnPrint.textContent = "⏳ กำลังส่งคิว...";
+      try {
+        const doc = await PDFLib.PDFDocument.create(), pw = paperSize==="A3" ? 1190.55 : (paperSize==="A5" ? 595.28 : 841.89), ph = paperSize==="A3" ? 841.89 : (paperSize==="A5" ? 841.89 : 595.28);
+        for (const sc of sheetCanvases) {
+          const jb = await new Promise(r => sc.toBlob(b => b.arrayBuffer().then(r), "image/jpeg", 0.92));
+          const img = await doc.embedJpg(jb), pg = doc.addPage([pw, ph]); pg.drawImage(img, { x: 0, y: 0, width: pw, height: ph });
+        }
+        const pb = await doc.save();
+        const b64 = await new Promise(r => { const rd = new FileReader(); rd.onload = () => r(rd.result.split(",")[1]); rd.readAsDataURL(new Blob([pb], { type: "application/pdf" })); });
+        const d = await (await fetch(APPS_SCRIPT_URL, {
+          method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ token: SECRET_TOKEN, printerName: printerSelect.value, paperSize: paperSize === "A3" ? "A3" : "A4", fitMode: "fit", pages: sheetCanvases.length, pdfBase64: b64 })
+        })).json();
+        if (d.ok) { showToast(`✅ ส่งพิมพ์แล้ว (${d.jobId})`, 3500); selectedTags = []; renderTags(); renderSheetsPreview(); }
+        else showToast("❌ " + d.error, 4000);
+      } catch (err) { showToast("❌ " + err.message, 4000); }
+      finally { btnPrint.textContent = "🖨️ สั่งปริ้น"; renderSheetsPreview(); }
+    });
+
+    (async function init() {
+      await document.fonts.ready;
+      loadFrameFile("normal", ["frame_normal.jpg", "frame_normal.png"], "thumb_normal");
+      loadFrameFile("promo",  ["frame_promo.jpg",  "frame_promo.png"],  "thumb_promo");
+      try { const sp = localStorage.getItem("alc_selected_printer"); if (sp && Array.from(printerSelect.options).some(o => o.value === sp)) printerSelect.value = sp; } catch (_) {}
+      db = await openDB(); await loadBaseIfNeeded(false); updateBottomBar(0, 0);
+    })();
+  </script>
+</body>
+</html>
