@@ -553,6 +553,11 @@
       await loadBaseIfNeeded(false);
       try { await document.fonts.ready; if (selectedTags.length > 0) { renderTags(); renderSheetsPreview(); } } catch (_) {}
     })();
+    const urlArt = new URLSearchParams(location.search).get("art");
+if (urlArt) {
+  const found = await searchLocalDB(urlArt);
+  if (found.length > 0) addTag(found[0]);
+}
   </script>
 </body>
 </html>
