@@ -22,7 +22,6 @@
     * { box-sizing: border-box; font-family: 'Noto Sans Thai', sans-serif; -webkit-tap-highlight-color: transparent; }
     body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 36px; }
 
-    /* Header */
     .header {
       background: linear-gradient(135deg, #065F46 0%, #022C22 100%);
       color: #fff; padding: 16px 16px 22px;
@@ -41,7 +40,6 @@
 
     .container { padding: 0 14px; max-width: 560px; margin: -12px auto 0; display: flex; flex-direction: column; gap: 12px; }
 
-    /* Search & Scan Box */
     .search-card {
       background: var(--card); border-radius: 18px; padding: 14px;
       box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
@@ -71,7 +69,6 @@
     }
     .btn-cam-toggle.active { background: #FEF2F2; border-color: #FCA5A5; color: #B91C1C; }
 
-    /* Camera Box */
     .cam-card {
       background: #0B1310; border-radius: 18px; overflow: hidden; display: none;
       box-shadow: 0 6px 20px rgba(0,0,0,0.22); position: relative;
@@ -99,7 +96,6 @@
     @keyframes sweep { 0%,100% { transform: translateY(-28px); } 50% { transform: translateY(28px); } }
     .cam-hint { text-align: center; color: #A7F3D0; font-size: 12px; padding: 8px; background: #06281E; }
 
-    /* Suggest Dropdown */
     .suggest-list { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; max-height: 230px; overflow-y: auto; }
     .suggest-item {
       padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px;
@@ -110,7 +106,6 @@
     .s-sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; }
     .s-price { font-size: 15px; font-weight: 800; color: var(--green-dark); white-space: nowrap; }
 
-    /* Result Hero Card */
     .result-card {
       background: var(--card); border-radius: 20px; padding: 16px;
       box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08);
@@ -166,7 +161,6 @@
       display: flex; align-items: center; justify-content: center; gap: 6px;
     }
 
-    /* Recent History */
     .history-card { background: var(--card); border-radius: 16px; padding: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.05); }
     .history-title { font-size: 13.5px; font-weight: 800; color: #475569; margin: 0 0 10px; display: flex; justify-content: space-between; }
     .history-list { display: flex; flex-direction: column; gap: 6px; }
@@ -201,7 +195,6 @@
   </div>
 
   <div class="container">
-    <!-- กล่องค้นหา + ปุ่มเปิดกล้อง -->
     <div class="search-card">
       <div class="search-bar">
         <div class="input-wrap">
@@ -217,7 +210,6 @@
       </button>
     </div>
 
-    <!-- กล้องสแกน -->
     <div id="camCard" class="cam-card">
       <div class="cam-topbar">
         <span>📷 เล็งบาร์โค้ดให้อยู่ในกรอบ</span>
@@ -230,13 +222,11 @@
         <div id="reader"></div>
         <div class="laser-line"></div>
       </div>
-      <div class="cam-hint">สแกนติดแล้วระบบจะแสดงราคาทันที</div>
+      <div class="cam-hint" id="camHint">สแกนติดแล้วระบบจะปิดกล้องและแสดงราคาทันที</div>
     </div>
 
-    <!-- แจ้งเตือนไม่พบ -->
     <div id="notFoundBox" class="not-found"></div>
 
-    <!-- การ์ดแสดงผลราคาสินค้า -->
     <div id="resultCard" class="result-card">
       <div class="res-badges">
         <span class="art-badge" id="resArt">รหัส -</span>
@@ -273,7 +263,6 @@
       </div>
     </div>
 
-    <!-- ประวัติล่าสุด -->
     <div class="history-card" id="historyCard" style="display:none;">
       <div class="history-title">
         <span>🕒 ค้นหาล่าสุด</span>
@@ -288,17 +277,18 @@
   <script>
     const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyLfcPrr-E0iNwf3b4LwM3Qnbx5LHGZdbQm0i0wf1RxyV0ShyN6et3HYdCpcCQnh19AbQ/exec";
     const SECRET_TOKEN    = "ALC156_PRINT_2026";
-    const DB_NAME         = "ALC_PriceDB_v2"; // ใช้ฐานเดียวกับ price.html
+    const DB_NAME         = "ALC_PriceDB_v2";
 
     let db = null, memRows = [], artMap = new Map(), bcMap = new Map();
-    let html5Qr = null, camRunning = false, torchOn = false, lastScanCode = "", lastScanTime = 0;
-    let currentItem = null, audioCtx = null;
+    let html5Qr = null, camRunning = false, scanLocked = false, torchOn = false;
+    let lastMissCode = "", lastMissTime = 0, currentItem = null, audioCtx = null;
 
     const searchInput = document.getElementById("searchInput");
     const btnClear = document.getElementById("btnClear");
     const suggestList = document.getElementById("suggestList");
     const dbStatus = document.getElementById("dbStatus");
     const camCard = document.getElementById("camCard");
+    const camHint = document.getElementById("camHint");
     const btnCamToggle = document.getElementById("btnCamToggle");
     const resultCard = document.getElementById("resultCard");
     const notFoundBox = document.getElementById("notFoundBox");
@@ -313,8 +303,7 @@
       try {
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         if (audioCtx.state === "suspended") audioCtx.resume();
-        const osc = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
+        const osc = audioCtx.createOscillator(), gain = audioCtx.createGain();
         osc.type = "sine"; osc.frequency.value = 1850;
         gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
         osc.connect(gain); gain.connect(audioCtx.destination);
@@ -398,13 +387,17 @@
       dbStatus.textContent = `${memRows.length.toLocaleString()} รายการ`;
     }
 
-    function searchLocalDB(q) {
+    function searchLocalDB(q, exactOnly = false) {
       q = q.trim(); if (!q || memRows.length === 0) return [];
       const results = []; let exactIdx = -1;
+
       if (artMap.has(q)) exactIdx = artMap.get(q);
       else if (bcMap.has(q)) exactIdx = bcMap.get(q);
+      else if (q.length === 12 && bcMap.has("0" + q)) exactIdx = bcMap.get("0" + q);
+      else if (q.length === 13 && q.startsWith("0") && bcMap.has(q.slice(1))) exactIdx = bcMap.get(q.slice(1));
+
       if (exactIdx >= 0) results.push(rowToObj(memRows[exactIdx]));
-      if (q.length >= 2) {
+      if (!exactOnly && q.length >= 2) {
         const ql = q.toLowerCase();
         for (let i = 0; i < memRows.length; i++) {
           if (i !== exactIdx && memRows[i][7].indexOf(ql) !== -1) {
@@ -449,12 +442,11 @@
       saveHistory(item);
     }
 
-    function performQuery(rawCode, fromScanner = false) {
+    function performQuery(rawCode) {
       const q = String(rawCode || "").trim();
       if (!q) return;
       const res = searchLocalDB(q);
       if (res.length > 0) {
-        if (fromScanner) playBeep();
         showProduct(res[0]);
       } else {
         resultCard.classList.remove("show");
@@ -490,7 +482,7 @@
       } catch (_) {}
     }
 
-    // ===== Camera Scanner =====
+    // ===== Camera Scanner (ปิดทันทีไม่ค้างเมื่อพบสินค้า) =====
     async function startCamera() {
       if (camRunning) return;
       try {
@@ -498,6 +490,8 @@
         if (audioCtx.state === "suspended") audioCtx.resume();
       } catch (_) {}
 
+      scanLocked = false;
+      camHint.textContent = "สแกนติดแล้วระบบจะปิดกล้องและแสดงราคาทันที";
       camCard.classList.add("open");
       btnCamToggle.classList.add("active");
       btnCamToggle.textContent = "⏹️ ปิดกล้องสแกน";
@@ -520,12 +514,26 @@
           { facingMode: "environment" },
           { fps: 12, qrbox: { width: 270, height: 130 } },
           (decodedText) => {
-            const now = Date.now();
-            if (decodedText === lastScanCode && now - lastScanTime < 2200) return;
-            lastScanCode = decodedText; lastScanTime = now;
-            searchInput.value = decodedText;
-            btnClear.style.display = "block";
-            performQuery(decodedText, true);
+            if (scanLocked || !camRunning) return;
+            const code = String(decodedText || "").trim();
+            if (!code) return;
+
+            const res = searchLocalDB(code, true);
+            if (res.length > 0) {
+              scanLocked = true;
+              playBeep();
+              searchInput.value = res[0].artNo;
+              btnClear.style.display = "block";
+              stopCamera(); // ซ่อนและปิดกล้องทันที!
+              showProduct(res[0]);
+              setTimeout(() => resultCard.scrollIntoView({ behavior: "smooth", block: "nearest" }), 100);
+            } else {
+              const now = Date.now();
+              if (code !== lastMissCode || now - lastMissTime > 1800) {
+                lastMissCode = code; lastMissTime = now;
+                camHint.textContent = `พบเลข "${code}" แต่ไม่มีในระบบ — เล็งบาร์โค้ดอื่นต่อได้เลย`;
+              }
+            }
           },
           () => {}
         );
@@ -535,15 +543,29 @@
       }
     }
 
-    async function stopCamera() {
-      camRunning = false; torchOn = false;
+    function stopCamera() {
+      camRunning = false;
+      torchOn = false;
       document.getElementById("btnTorch").classList.remove("on");
       camCard.classList.remove("open");
       btnCamToggle.classList.remove("active");
       btnCamToggle.textContent = "📷 เปิดกล้องสแกนบาร์โค้ด";
-      if (html5Qr) {
-        try { await html5Qr.stop(); html5Qr.clear(); } catch (_) {}
-        html5Qr = null;
+
+      const qr = html5Qr;
+      html5Qr = null;
+      if (qr) {
+        setTimeout(async () => {
+          try { await qr.stop(); } catch (_) {}
+          try { qr.clear(); } catch (_) {}
+          try {
+            document.querySelectorAll("#reader video").forEach(v => {
+              if (v.srcObject) {
+                v.srcObject.getTracks().forEach(t => t.stop());
+                v.srcObject = null;
+              }
+            });
+          } catch (_) {}
+        }, 30);
       }
     }
 
