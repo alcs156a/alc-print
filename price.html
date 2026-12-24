@@ -314,45 +314,93 @@
         ctx.fillStyle = "#B91C1C"; ctx.fillRect(0, H-48, W, 48);
       }
 
-      const isPromo = (activeFrame === "promo"), startX = frameImg ? 200 : 75, maxTextW = isPromo ? 740 : 1120, maxPriceW = isPromo ? 750 : 1120;
-      ctx.fillStyle = "#4B5563"; ctx.font = "700 32px 'Noto Sans Thai',sans-serif"; ctx.fillText(`รหัสสินค้า ${item.artNo}`, startX, 128);
-      ctx.fillStyle = "#111827"; ctx.font = "800 54px 'Noto Sans Thai',sans-serif";
-      let nextY = drawWrapped(ctx, item.nameTH, startX, 192, maxTextW, 64, 2);
-      if (item.nameEN) { ctx.fillStyle = "#4B5563"; ctx.font = "600 32px 'Noto Sans Thai',sans-serif"; nextY = drawWrapped(ctx, item.nameEN, startX, nextY + 6, maxTextW, 40, 1); }
+      const isPromo = (activeFrame === "promo");
+      const startX = frameImg ? 215 : 75;
+      const maxTextW = isPromo ? 720 : 1100;
+      const maxPriceW = isPromo ? 740 : 1100;
 
-      const sellPrice = item.promoPrice !== null && item.promoPrice > 0 ? item.promoPrice : item.price;
-      const normalPrice = item.price, hasDiscount = item.promoPrice !== null && item.promoPrice > 0 && normalPrice > item.promoPrice;
-      if (hasDiscount) {
-        ctx.fillStyle = "#374151"; ctx.font = "700 38px 'Noto Sans Thai',sans-serif";
-        const normTxt = `ราคาปกติ ${normalPrice.toFixed(2)} บาท`, normY = Math.max(nextY + 26, 360);
-        ctx.fillText(normTxt, startX, normY);
-        const tw = ctx.measureText(normTxt).width;
-        ctx.strokeStyle = "#DC2626"; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(startX-4, normY-12); ctx.lineTo(startX+tw+4, normY-12); ctx.stroke();
+      // รหัสสินค้า
+      ctx.fillStyle = "#111827";
+      ctx.font = "600 32px 'Noto Sans Thai',sans-serif";
+      ctx.fillText(`รหัส ${item.artNo}`, startX, 128);
+
+      // ชื่อสินค้าไทย
+      ctx.fillStyle = "#111827";
+      ctx.font = "800 56px 'Noto Sans Thai',sans-serif";
+      let nextY = drawWrapped(ctx, item.nameTH, startX, 198, maxTextW, 66, 2);
+
+      // ชื่ออังกฤษ
+      if (item.nameEN) {
+        ctx.fillStyle = "#1F2937";
+        ctx.font = "600 32px 'Noto Sans Thai',sans-serif";
+        nextY = drawWrapped(ctx, item.nameEN, startX, nextY + 10, maxTextW, 42, 1);
       }
 
+      // ตรวจสอบราคาลด
+      const sellPrice = item.promoPrice !== null && item.promoPrice > 0 ? item.promoPrice : item.price;
+      const normalPrice = item.price;
+      const hasDiscount = item.promoPrice !== null && item.promoPrice > 0 && normalPrice > item.promoPrice;
+
+      if (hasDiscount) {
+        ctx.fillStyle = "#111827";
+        ctx.font = "700 40px 'Noto Sans Thai',sans-serif";
+        const normTxt = normalPrice.toFixed(2);
+        const normY = Math.max(nextY + 38, 370);
+        ctx.fillText(normTxt, startX, normY);
+        const tw = ctx.measureText(normTxt).width;
+        ctx.strokeStyle = "#111827";
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(startX - 4, normY - 13);
+        ctx.lineTo(startX + tw + 4, normY - 13);
+        ctx.stroke();
+      }
+
+      // ตัวเลขราคาใหญ่ + .00 ระดับฐานเดียวกัน
       const parts = Number(sellPrice || 0).toFixed(2).split(".");
       let pSize = 255;
       while (pSize > 130) {
-        ctx.font = `800 ${pSize}px 'Noto Sans Thai',sans-serif`; const w1 = ctx.measureText(parts[0]).width;
-        ctx.font = `800 ${Math.round(pSize*0.45)}px 'Noto Sans Thai',sans-serif`; const w2 = ctx.measureText("."+parts[1]).width;
-        if (w1 + w2 + 40 <= maxPriceW) break; pSize -= 15;
+        ctx.font = `800 ${pSize}px 'Noto Sans Thai',sans-serif`;
+        const w1 = ctx.measureText(parts[0]).width;
+        ctx.font = `800 ${Math.round(pSize * 0.48)}px 'Noto Sans Thai',sans-serif`;
+        const w2 = ctx.measureText("." + parts[1]).width;
+        if (w1 + w2 + 40 <= maxPriceW) break;
+        pSize -= 15;
       }
-      const priceY = hasDiscount ? 660 : 635;
-      ctx.fillStyle = "#DC2626"; ctx.font = `800 ${pSize}px 'Noto Sans Thai',sans-serif`;
-      const intW = ctx.measureText(parts[0]).width; ctx.fillText(parts[0], startX, priceY);
-      ctx.font = `800 ${Math.round(pSize*0.45)}px 'Noto Sans Thai',sans-serif`; ctx.fillText("."+parts[1], startX+intW+8, priceY-Math.round(pSize*0.36));
-      if (item.unit) { ctx.fillStyle = "#374151"; ctx.font = "700 36px 'Noto Sans Thai',sans-serif"; ctx.fillText("/ "+item.unit, startX+intW+14, priceY); }
-      if (hasDiscount) { ctx.fillStyle = "#111827"; ctx.font = "800 40px 'Noto Sans Thai',sans-serif"; ctx.fillText(`ประหยัด ${(normalPrice-item.promoPrice).toFixed(2)} บาท`, startX, 795); }
 
-      const bcVal = (item.barcode || item.artNo || "").trim();
-      if (bcVal && window.JsBarcode) {
-        try {
-          const bcC = document.createElement("canvas");
-          JsBarcode(bcC, bcVal, { format: "CODE128", width: 2.5, height: 72, displayValue: true, fontSize: 22, margin: 6 });
-          const bcX = isPromo ? 555 : 580, bcY = 735, dw = Math.min(bcC.width, 350), dh = bcC.height * (dw / bcC.width);
-          ctx.fillStyle = "#FFFFFF"; ctx.fillRect(bcX-8, bcY-6, dw+16, dh+12); ctx.drawImage(bcC, bcX, bcY, dw, dh);
-        } catch (_) {}
+      const priceY = hasDiscount ? 635 : 610;
+      ctx.fillStyle = "#DC2626";
+      ctx.font = `800 ${pSize}px 'Noto Sans Thai',sans-serif`;
+      const intW = ctx.measureText(parts[0]).width;
+      ctx.fillText(parts[0], startX, priceY);
+
+      ctx.font = `800 ${Math.round(pSize * 0.48)}px 'Noto Sans Thai',sans-serif`;
+      ctx.fillText("." + parts[1], startX + intW + 6, priceY);
+      const decW = ctx.measureText("." + parts[1]).width;
+
+      if (item.unit) {
+        ctx.fillStyle = "#374151";
+        ctx.font = "700 36px 'Noto Sans Thai',sans-serif";
+        ctx.fillText("/ " + item.unit, startX + intW + decW + 18, priceY);
       }
+
+      // ข้อความ "ถูกลง ..."
+      if (hasDiscount) {
+        const diff = (normalPrice - item.promoPrice).toFixed(2);
+        ctx.fillStyle = "#111827";
+        ctx.font = "800 42px 'Noto Sans Thai',sans-serif";
+        ctx.fillText(`ถูกลง ${diff}`, startX, 745);
+      }
+
+      // ตัวเลขบาร์โค้ดอย่างเดียว (ไม่เอาแท่งบาร์โค้ด) มุมซ้ายล่างเหนือแถบแดง
+      const bcVal = (item.barcode || "").trim();
+      if (bcVal) {
+        const bcX = frameImg ? 250 : 75;
+        ctx.fillStyle = "#1F2937";
+        ctx.font = "600 28px 'Noto Sans Thai',sans-serif";
+        ctx.fillText(bcVal, bcX, 828);
+      }
+
       return c;
     }
 
