@@ -7,7 +7,6 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;600;700;800&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
   <style>
     :root { --blue:#1D4ED8; --blue-dark:#1E3A8A; --bg:#F3F4F6; --card:#FFF; --text:#1F2937; --muted:#6B7280; --border:#E5E7EB; }
     * { box-sizing:border-box; font-family:'Noto Sans Thai',sans-serif; -webkit-tap-highlight-color:transparent; }
@@ -74,7 +73,7 @@
     <p>เลือกกรอบ → ค้นหาสินค้า → ปรับราคา → สั่งปริ้น</p>
     <div class="badges">
       <span class="pill" id="headerPrinter">🖨️ ApeosPort-V C3376 (ALCM)</span>
-      <button class="pill" id="btnSync">🔄 <span id="dbStatus">พร้อมใช้งาน (กำลังซิงค์...)</span></button>
+      <button class="pill" id="btnSync" type="button">🔄 <span id="dbStatus">พร้อมใช้งาน (กำลังซิงค์...)</span></button>
     </div>
   </div>
 
@@ -181,7 +180,6 @@
       tryNext();
     }
 
-    // ===== IndexedDB (มี try/catch กันค้างใน LINE) + RAM Index =====
     function openDB() {
       return new Promise((res) => {
         if (!window.indexedDB) return res(null);
@@ -198,20 +196,15 @@
     function idbGet(k) {
       if (!db) return Promise.resolve(null);
       return new Promise(res => {
-        try {
-          const r = db.transaction("chunks", "readonly").objectStore("chunks").get(k);
-          r.onsuccess = () => res(r.result || null); r.onerror = () => res(null);
-        } catch (_) { res(null); }
+        try { const r = db.transaction("chunks", "readonly").objectStore("chunks").get(k); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }
+        catch (_) { res(null); }
       });
     }
     function idbSet(k, v) {
       if (!db) return Promise.resolve();
       return new Promise((res) => {
-        try {
-          const tx = db.transaction("chunks", "readwrite");
-          tx.objectStore("chunks").put(v, k);
-          tx.oncomplete = () => res(); tx.onerror = () => res();
-        } catch (_) { res(); }
+        try { const tx = db.transaction("chunks", "readwrite"); tx.objectStore("chunks").put(v, k); tx.oncomplete = () => res(); tx.onerror = () => res(); }
+        catch (_) { res(); }
       });
     }
     function rowToObj(r) { return { artNo: r[0], barcode: r[1], nameTH: r[2], nameEN: r[3], price: r[4], promoPrice: r[5], unit: r[6] }; }
@@ -240,7 +233,7 @@
             chunkList = [];
             for (let i = 0; i < mf.chunks.length; i++) {
               dbStatus.textContent = `โหลดชุด ${i+1}/${mf.chunks.length}...`;
-              const rows = await (await fetch(mf.chunks[i])).json();
+              const rows = await (await fetch(mf.chunks[i] + "?v=" + encodeURIComponent(mf.version))).json();
               chunkList.push(rows);
               await idbSet("chunk_" + i, rows);
             }
@@ -270,6 +263,8 @@
       const results = []; let exactIdx = -1;
       if (artMap.has(q)) exactIdx = artMap.get(q);
       else if (bcMap.has(q)) exactIdx = bcMap.get(q);
+      else if (q.length === 12 && bcMap.has("0" + q)) exactIdx = bcMap.get("0" + q);
+      else if (q.length === 13 && q.startsWith("0") && bcMap.has(q.slice(1))) exactIdx = bcMap.get(q.slice(1));
       if (exactIdx >= 0) results.push(rowToObj(memRows[exactIdx]));
       if (q.length >= 2) {
         const ql = q.toLowerCase();
@@ -314,93 +309,58 @@
         ctx.fillStyle = "#B91C1C"; ctx.fillRect(0, H-48, W, 48);
       }
 
-      const isPromo = (activeFrame === "promo");
-      const startX = frameImg ? 215 : 75;
-      const maxTextW = isPromo ? 720 : 1100;
-      const maxPriceW = isPromo ? 740 : 1100;
+      const isPromo = (activeFrame === "promo"), startX = frameImg ? 215 : 75, maxTextW = isPromo ? 720 : 1100, maxPriceW = isPromo ? 740 : 1100;
 
-      // รหัสสินค้า
-      ctx.fillStyle = "#111827";
-      ctx.font = "600 32px 'Noto Sans Thai',sans-serif";
+      ctx.fillStyle = "#111827"; ctx.font = "600 32px 'Noto Sans Thai',sans-serif";
       ctx.fillText(`รหัส ${item.artNo}`, startX, 128);
 
-      // ชื่อสินค้าไทย
-      ctx.fillStyle = "#111827";
-      ctx.font = "800 56px 'Noto Sans Thai',sans-serif";
+      ctx.fillStyle = "#111827"; ctx.font = "800 56px 'Noto Sans Thai',sans-serif";
       let nextY = drawWrapped(ctx, item.nameTH, startX, 198, maxTextW, 66, 2);
-
-      // ชื่ออังกฤษ
       if (item.nameEN) {
-        ctx.fillStyle = "#1F2937";
-        ctx.font = "600 32px 'Noto Sans Thai',sans-serif";
+        ctx.fillStyle = "#1F2937"; ctx.font = "600 32px 'Noto Sans Thai',sans-serif";
         nextY = drawWrapped(ctx, item.nameEN, startX, nextY + 10, maxTextW, 42, 1);
       }
 
-      // ตรวจสอบราคาลด
       const sellPrice = item.promoPrice !== null && item.promoPrice > 0 ? item.promoPrice : item.price;
-      const normalPrice = item.price;
-      const hasDiscount = item.promoPrice !== null && item.promoPrice > 0 && normalPrice > item.promoPrice;
-
+      const normalPrice = item.price, hasDiscount = item.promoPrice !== null && item.promoPrice > 0 && normalPrice > item.promoPrice;
       if (hasDiscount) {
-        ctx.fillStyle = "#111827";
-        ctx.font = "700 40px 'Noto Sans Thai',sans-serif";
-        const normTxt = normalPrice.toFixed(2);
-        const normY = Math.max(nextY + 38, 370);
+        ctx.fillStyle = "#111827"; ctx.font = "700 40px 'Noto Sans Thai',sans-serif";
+        const normTxt = normalPrice.toFixed(2), normY = Math.max(nextY + 38, 370);
         ctx.fillText(normTxt, startX, normY);
         const tw = ctx.measureText(normTxt).width;
-        ctx.strokeStyle = "#111827";
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.moveTo(startX - 4, normY - 13);
-        ctx.lineTo(startX + tw + 4, normY - 13);
-        ctx.stroke();
+        ctx.strokeStyle = "#111827"; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(startX-4, normY-13); ctx.lineTo(startX+tw+4, normY-13); ctx.stroke();
       }
 
-      // ตัวเลขราคาใหญ่ + .00 ระดับฐานเดียวกัน
       const parts = Number(sellPrice || 0).toFixed(2).split(".");
       let pSize = 255;
       while (pSize > 130) {
-        ctx.font = `800 ${pSize}px 'Noto Sans Thai',sans-serif`;
-        const w1 = ctx.measureText(parts[0]).width;
-        ctx.font = `800 ${Math.round(pSize * 0.48)}px 'Noto Sans Thai',sans-serif`;
-        const w2 = ctx.measureText("." + parts[1]).width;
-        if (w1 + w2 + 40 <= maxPriceW) break;
-        pSize -= 15;
+        ctx.font = `800 ${pSize}px 'Noto Sans Thai',sans-serif`; const w1 = ctx.measureText(parts[0]).width;
+        ctx.font = `800 ${Math.round(pSize*0.48)}px 'Noto Sans Thai',sans-serif`; const w2 = ctx.measureText("."+parts[1]).width;
+        if (w1 + w2 + 40 <= maxPriceW) break; pSize -= 15;
       }
 
       const priceY = hasDiscount ? 635 : 610;
-      ctx.fillStyle = "#DC2626";
-      ctx.font = `800 ${pSize}px 'Noto Sans Thai',sans-serif`;
-      const intW = ctx.measureText(parts[0]).width;
-      ctx.fillText(parts[0], startX, priceY);
-
-      ctx.font = `800 ${Math.round(pSize * 0.48)}px 'Noto Sans Thai',sans-serif`;
-      ctx.fillText("." + parts[1], startX + intW + 6, priceY);
-      const decW = ctx.measureText("." + parts[1]).width;
+      ctx.fillStyle = "#DC2626"; ctx.font = `800 ${pSize}px 'Noto Sans Thai',sans-serif`;
+      const intW = ctx.measureText(parts[0]).width; ctx.fillText(parts[0], startX, priceY);
+      ctx.font = `800 ${Math.round(pSize*0.48)}px 'Noto Sans Thai',sans-serif`; ctx.fillText("."+parts[1], startX+intW+6, priceY);
+      const decW = ctx.measureText("."+parts[1]).width;
 
       if (item.unit) {
-        ctx.fillStyle = "#374151";
-        ctx.font = "700 36px 'Noto Sans Thai',sans-serif";
+        ctx.fillStyle = "#374151"; ctx.font = "700 36px 'Noto Sans Thai',sans-serif";
         ctx.fillText("/ " + item.unit, startX + intW + decW + 18, priceY);
       }
 
-      // ข้อความ "ถูกลง ..."
       if (hasDiscount) {
-        const diff = (normalPrice - item.promoPrice).toFixed(2);
-        ctx.fillStyle = "#111827";
-        ctx.font = "800 42px 'Noto Sans Thai',sans-serif";
-        ctx.fillText(`ถูกลง ${diff}`, startX, 745);
+        ctx.fillStyle = "#111827"; ctx.font = "800 42px 'Noto Sans Thai',sans-serif";
+        ctx.fillText(`ถูกลง ${(normalPrice - item.promoPrice).toFixed(2)}`, startX, 745);
       }
 
-      // ตัวเลขบาร์โค้ดอย่างเดียว (ไม่เอาแท่งบาร์โค้ด) มุมซ้ายล่างเหนือแถบแดง
       const bcVal = (item.barcode || "").trim();
       if (bcVal) {
         const bcX = frameImg ? 250 : 75;
-        ctx.fillStyle = "#1F2937";
-        ctx.font = "600 28px 'Noto Sans Thai',sans-serif";
+        ctx.fillStyle = "#1F2937"; ctx.font = "600 28px 'Noto Sans Thai',sans-serif";
         ctx.fillText(bcVal, bcX, 828);
       }
-
       return c;
     }
 
@@ -480,9 +440,7 @@
     searchInput.addEventListener("input", () => {
       clearTimeout(st);
       st = setTimeout(async () => {
-        const q = searchInput.value.trim();
-        suggestList.innerHTML = "";
-        if (!q) return;
+        const q = searchInput.value.trim(); suggestList.innerHTML = ""; if (!q) return;
         const res = await searchLocalDB(q);
         if (res.length === 0) {
           suggestList.innerHTML = `<div style="font-size:12px;color:#6B7280;padding:6px 4px;">ไม่พบ "${q}" ในฐานข้อมูล (${memRows.length.toLocaleString()} รายการ) — กดปุ่ม <b>เพิ่ม</b> เพื่อสร้างป้ายเองได้ครับ</div>`;
@@ -536,7 +494,15 @@
         const b64 = await new Promise(r => { const rd = new FileReader(); rd.onload = () => r(rd.result.split(",")[1]); rd.readAsDataURL(new Blob([pb], { type: "application/pdf" })); });
         const d = await (await fetch(APPS_SCRIPT_URL, {
           method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
-          body: JSON.stringify({ token: SECRET_TOKEN, printerName: printerSelect.value, paperSize: paperSize === "A3" ? "A3" : "A4", fitMode: "fit", pages: sheetCanvases.length, pdfBase64: b64 })
+          body: JSON.stringify({
+            token: SECRET_TOKEN,
+            ...(window.ALCAuth ? ALCAuth.userFields() : {}),
+            printerName: printerSelect.value,
+            paperSize: paperSize === "A3" ? "A3" : "A4",
+            fitMode: "fit",
+            pages: sheetCanvases.length,
+            pdfBase64: b64
+          })
         })).json();
         if (d.ok) { showToast(`✅ ส่งพิมพ์แล้ว (${d.jobId})`, 3500); selectedTags = []; renderTags(); renderSheetsPreview(); }
         else showToast("❌ " + d.error, 4000);
@@ -551,13 +517,17 @@
       loadFrameFile("promo",  ["frame_promo.jpg",  "frame_promo.png"],  "thumb_promo");
       db = await openDB();
       await loadBaseIfNeeded(false);
-          const urlArt = new URLSearchParams(location.search).get("art");
-if (urlArt) {
-  const found = await searchLocalDB(urlArt);
-  if (found.length > 0) addTag(found[0]);
-}
+
+      // ดึงรหัสสินค้าจากปุ่ม "ปริ้นป้ายราคานี้" ในหน้า scan.html อัตโนมัติ
+      const urlArt = new URLSearchParams(location.search).get("art");
+      if (urlArt) {
+        const found = await searchLocalDB(urlArt);
+        addTag(found.length > 0 ? found[0] : { artNo: urlArt, barcode: "", nameTH: "สินค้า " + urlArt, nameEN: "", price: 0, promoPrice: null, unit: "" });
+      }
+
       try { await document.fonts.ready; if (selectedTags.length > 0) { renderTags(); renderSheetsPreview(); } } catch (_) {}
     })();
   </script>
+  <script src="auth.js"></script>
 </body>
 </html>
