@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>สแกนเช็คราคาสินค้า</title>
+  <title>สแกนเช็คราคาสินค้า · SOS ST.156</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
@@ -16,17 +16,24 @@
     body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 36px; }
     .header {
       background: linear-gradient(135deg, #065F46 0%, #022C22 100%);
-      color: #fff; padding: 16px 16px 22px;
+      color: #fff; padding: 16px 16px 24px;
       border-bottom-left-radius: 22px; border-bottom-right-radius: 22px;
       box-shadow: 0 4px 16px rgba(2, 44, 34, 0.2);
     }
-    .header-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .header-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .header h1 { margin: 0; font-size: 20px; font-weight: 800; }
     .header p { margin: 4px 0 0; font-size: 12.5px; opacity: 0.85; }
+    .store-tag {
+      display: inline-block; margin-top: 4px;
+      font-size: 12.5px; font-weight: 800; color: #A7F3D0; letter-spacing: 0.5px;
+    }
     .sync-pill {
       background: rgba(255,255,255,0.16); border: 1px solid rgba(255,255,255,0.22); color: #fff;
-      padding: 5px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
+      padding: 7px 12px; border-radius: 14px; font-size: 11.5px; font-weight: 700; cursor: pointer;
+      display: flex; align-items: center; gap: 6px; text-align: right; line-height: 1.3; flex-shrink: 0;
     }
+    .sync-time { display: block; font-size: 10px; font-weight: 600; color: #A7F3D0; margin-top: 1px; }
+
     .container { padding: 0 14px; max-width: 560px; margin: -12px auto 0; display: flex; flex-direction: column; gap: 12px; }
     .search-card { background: var(--card); border-radius: 18px; padding: 14px; box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08); }
     .search-bar { display: flex; gap: 8px; align-items: center; }
@@ -120,8 +127,12 @@
       <div>
         <h1>🔍 ค้นหาราคาสินค้า</h1>
         <p>สแกนบาร์โค้ด หรือพิมพ์รหัส / ชื่อสินค้า</p>
+        <div class="store-tag">SOS ST.156</div>
       </div>
-      <button class="sync-pill" id="btnSync">🔄 <span id="dbStatus">กำลังโหลด...</span></button>
+      <button class="sync-pill" id="btnSync" type="button">
+        <span>🔄</span>
+        <span id="dbStatus">กำลังโหลด...</span>
+      </button>
     </div>
   </div>
 
@@ -227,6 +238,18 @@
       clearTimeout(t._id); t._id = setTimeout(() => t.style.display = "none", ms);
     }
 
+    function formatSyncDate(isoStr) {
+      if (!isoStr) return "";
+      const d = new Date(isoStr);
+      if (isNaN(d.getTime())) return "";
+      const dd = String(d.getDate()).padStart(2, "0");
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const yyyy = d.getFullYear();
+      const hh = String(d.getHours()).padStart(2, "0");
+      const min = String(d.getMinutes()).padStart(2, "0");
+      return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
+    }
+
     function playBeep() {
       try {
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
@@ -329,7 +352,9 @@
         if (uData.ok && Array.isArray(uData.items)) { updates = uData.items; await idbSet("updates", updates); }
       } catch (_) {}
       buildMemIndex(chunkList, updates);
-      dbStatus.textContent = `${memRows.length.toLocaleString()} รายการ`;
+
+      const syncDateStr = formatSyncDate(meta ? meta.version : "");
+      dbStatus.innerHTML = `${memRows.length.toLocaleString()} รายการ` + (syncDateStr ? `<span class="sync-time">อัปเดต ${syncDateStr}</span>` : "");
     }
 
     function searchLocalDB(q, exactOnly = false) {
